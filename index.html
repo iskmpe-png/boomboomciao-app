@@ -61,7 +61,7 @@
   <div class="m-pie" id="m-des" hidden><span class="lbl">Último cambio</span><button class="btn small" id="btn-des-menu" type="button">Deshacer</button></div>
   <div class="m-pie" id="m-copia" hidden><span class="lbl">Copia de datos</span><span class="m-bts"><button class="btn small" id="btn-copia" type="button">Descargar</button><button class="btn small" id="btn-restaurar" type="button" hidden>Restaurar</button></span><input id="f-copia" type="file" accept=".json,application/json" hidden></div>
   <div class="m-pie"><span class="lbl">Ajustes</span><button class="btn small" id="btn-ajustes" type="button">Apariencia y mi cuenta</button></div>
-  <div class="m-pie"><span class="lbl">Versión</span><span class="m-bts"><span id="m-ver">Chaquetilla 4.7</span><button class="btn small" id="btn-reparar" type="button" title="Borra la copia guardada en este dispositivo y descarga la última versión">Actualizar</button></span><span class="hint m-tirar">Para actualizar, desliza la pantalla hacia abajo desde arriba.</span></div>
+  <div class="m-pie"><span class="lbl">Versión</span><span class="m-bts"><span id="m-ver">Chaquetilla 4.8</span><button class="btn small" id="btn-reparar" type="button" title="Borra la copia guardada en este dispositivo y descarga la última versión">Actualizar</button></span><span class="hint m-tirar">Para actualizar, desliza la pantalla hacia abajo desde arriba.</span></div>
 </aside>
 <div id="toast" role="status" hidden></div>
 <div id="cocina" hidden></div>
@@ -79,7 +79,7 @@
 <!-- La app, por partes. El orden importa: cada archivo usa lo que definen los anteriores.
      «defer»: se descargan todos a la vez y se ejecutan en este mismo orden al terminar de leer la página. -->
 <script src="base.js?v=48" defer></script>
-<script src="modelo.js?v=49" defer></script>
+<script src="modelo.js?v=50" defer></script>
 <script src="indices.js?v=30" defer></script>
 <script src="guardado.js?v=49" defer></script>
 <script src="calculo.js?v=48" defer></script>
@@ -95,7 +95,7 @@
 <script src="alergenos-y-utilidades.js?v=43" defer></script>
 <script src="alertas.js?v=48" defer></script>
 <script src="comparar.js?v=48" defer></script>
-<script src="panel.js?v=48" defer></script>
+<script src="panel.js?v=50" defer></script>
 <script src="sala.js?v=30" defer></script>
 <script src="ingenieria.js?v=30" defer></script>
 <script src="eventos.js?v=30" defer></script>
@@ -103,27 +103,27 @@
 <script src="produccion.js?v=43" defer></script>
 <script src="etiquetas.js?v=44" defer></script>
 <script src="appcc.js?v=43" defer></script>
-<script src="compras.js?v=48" defer></script>
+<script src="compras.js?v=50" defer></script>
 <script src="ficha-extra.js?v=30" defer></script>
-<script src="informes-extra.js?v=48" defer></script>
-<script src="detalle.js?v=48" defer></script>
-<script src="eventos-ampliacion.js?v=43" defer></script>
+<script src="informes-extra.js?v=50" defer></script>
+<script src="detalle.js?v=50" defer></script>
+<script src="eventos-ampliacion.js?v=50" defer></script>
 <script src="permisos.js?v=43" defer></script>
 <script src="nombres.js?v=30" defer></script>
 <script src="precio-historial.js?v=30" defer></script>
 <script src="imagenes.js?v=30" defer></script>
 <script src="documentos.js?v=30" defer></script>
-<script src="asistente.js?v=48" defer></script>
+<script src="asistente.js?v=50" defer></script>
 <script src="chat-flotante.js?v=30" defer></script>
-<script src="escaner.js?v=49" defer></script>
+<script src="escaner.js?v=50" defer></script>
 <script src="ventas.js?v=30" defer></script>
-<script src="eventos-ia.js?v=49" defer></script>
+<script src="eventos-ia.js?v=50" defer></script>
 <script src="informes.js?v=48" defer></script>
 <script src="lienzo.js?v=30" defer></script>
 <script src="pdf.js?v=30" defer></script>
 <script src="excel.js?v=30" defer></script>
 <script src="varios.js?v=30" defer></script>
-<script src="eventos-principales.js?v=48" defer></script>
+<script src="eventos-principales.js?v=50" defer></script>
 <script src="tema.js?v=30" defer></script>
 <script src="navegacion.js?v=48" defer></script>
 <script src="interfaz.js?v=48" defer></script>
@@ -150,19 +150,19 @@
 <script src="horario-equipo.js?v=43" defer></script>
 <script src="cuadre.js?v=30" defer></script>
 <script src="aprobar.js?v=30" defer></script>
-<script src="consumo.js?v=48" defer></script>
+<script src="consumo.js?v=50" defer></script>
 <script src="enlazar.js?v=30" defer></script>
 <script src="repaso-kgl.js?v=30" defer></script>
-<script src="tablon.js?v=30" defer></script>
+<script src="tablon.js?v=50" defer></script>
 <script src="tareas.js?v=30" defer></script>
 <script src="etiquetas-acciones.js?v=44" defer></script>
 <script src="manual.js?v=30" defer></script>
 <script src="primeros-pasos.js?v=30" defer></script>
-<script src="buscador.js?v=30" defer></script>
+<script src="buscador.js?v=50" defer></script>
 <script src="limite-ia.js?v=30" defer></script>
 <script src="sesion.js?v=30" defer></script>
 <script src="almacen-local.js?v=30" defer></script>
-<script src="archivos.js?v=30" defer></script>
+<script src="archivos.js?v=50" defer></script>
 <script src="avisos.js?v=30" defer></script>
 <script src="limpieza.js?v=43" defer></script>
 <script src="sincronizacion.js?v=30" defer></script>

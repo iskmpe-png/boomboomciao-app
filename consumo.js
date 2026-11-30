@@ -64,7 +64,7 @@ function comprasEn(d, h) {
   let imp = 0;
   S.compras.forEach((c) => {
     if (c.fecha < d || c.fecha > h) return;
-    imp += c.importe;
+    if (!area || zonaDeCompra(c) === area) imp += c.importe;
     c.lineas.forEach((l) => {
       const p = prod(l.productoId);
       if (!p) return;

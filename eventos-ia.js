@@ -3,7 +3,8 @@ function nuevoInput2(e) {
   const t = e.target;
   if (t.dataset.scg && escaneo) {
     escaneo[t.dataset.scg] = t.dataset.scg === 'importe' ? parse(t.value) : t.value;
-    if (t.dataset.scg === 'proveedor')
+    if (t.dataset.scg === 'proveedor' && !escaneo.area && $('sc-zona')) $('sc-zona').value = zonaCompra(escaneo.proveedor);
+    if (t.dataset.scg === 'proveedor' || t.dataset.scg === 'area')
       escaneo.lineas.forEach((l, k) => {
         const n = q($('vista'), '.sc-l[data-k="' + k + '"] [data-out="n"]');
         if (n) n.innerHTML = notaLinea(l);

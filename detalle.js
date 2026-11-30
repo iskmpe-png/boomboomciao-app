@@ -2,15 +2,16 @@
    Cada uno sale en varias hojas de Excel: el detalle línea a línea y los resúmenes. */
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '');
 const quien = (id) => nombre(id) || '';
-function infCompras() {
-  const l = delMes(S.compras)
-      .filter((c) => !filCompra || c.proveedor === filCompra)
+/* todas: el mes entero, sin filtros (para el ZIP de albaranes) */
+function infCompras(todas) {
+  const l = delMes(todas ? S.compras : comprasVista())
+      .filter((c) => todas || !filCompra || c.proveedor === filCompra)
       .sort((a, z) => a.fecha.localeCompare(z.fecha) || a.creado.localeCompare(z.creado)),
     tot = suma(l, (c) => c.importe),
-    sub = fMes(mesM) + (filCompra ? ' · ' + filCompra : '') + ' · sin IVA';
+    sub = fMes(mesM) + (todas ? '' : ' · ' + ZONATXT[area] + (filCompra ? ' · ' + filCompra : '')) + ' · sin IVA';
   const filas = [];
   l.forEach((c) => {
-    const base = [T(fFecha(c.fecha)), T(c.proveedor), T(c.albaran)],
+    const base = [T(fFecha(c.fecha)), T(ZONATXT[zonaDeCompra(c)]), T(c.proveedor), T(c.albaran)],
       fin = [T(c.recibe), T(quien(c.por)), T(c.archivos.length ? c.archivos.length + (c.archivos.some((a) => a.borrado) ? ' (en ZIP)' : '') : 'No')];
     if (!c.lineas.length) filas.push(base.concat([T('(sin desglose)'), T(''), T(''), T(''), E(c.importe)], fin));
     else c.lineas.forEach((x) => filas.push(base.concat([T(x.nombre), N(x.cantidad), T(UDI[x.unidad]), E(x.precio), E(importeLinea(x))], fin)));
@@ -36,6 +37,7 @@ function infCompras() {
       sub: sub + ' · ' + l.length + (l.length === 1 ? ' albarán' : ' albaranes'),
       cols: [
         { t: 'Fecha', w: 1.3 },
+        { t: 'Zona', w: 1 },
         { t: 'Proveedor', w: 2 },
         { t: 'Albarán', w: 1.2 },
         { t: 'Producto', w: 2.6 },
@@ -49,6 +51,20 @@ function infCompras() {
       ],
       filas: filas,
       pie: [['Total de compras', E(tot)]],
+    },
+    {
+      titulo: 'Compras por zona',
+      sub: sub,
+      cols: [
+        { t: 'Zona', w: 3 },
+        { t: 'Albaranes', w: 1, r: 1 },
+        { t: 'Importe', w: 1.4, r: 1 },
+      ],
+      filas: ZONAS_INV.map((z) => {
+        const de = l.filter((c) => zonaDeCompra(c) === z);
+        return [T(ZONATXT[z]), N(de.length, 0), E(suma(de, (c) => c.importe))];
+      }),
+      pie: [['Total', E(tot)]],
     },
     {
       titulo: 'Compras por proveedor',

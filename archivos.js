@@ -167,7 +167,7 @@ async function zipDelMes(mes) {
   /* Dentro va también el detalle de las compras del mes en Excel */
   const antes = mesM;
   mesM = mes;
-  const det = await xlsxDe(infCompras());
+  const det = await xlsxDe(infCompras(true));
   mesM = antes;
   arch.push(['compras-' + mes + '.xlsx', new Uint8Array(await det.arrayBuffer())]);
   const ok = await entregar(zip(arch, 'application/zip'), 'BoomBoomCiao-albaranes-' + mes + '.zip');

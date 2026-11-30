@@ -7,10 +7,12 @@ function ventasMes(crear) {
   }
   return v;
 }
+const mermaDeZona = (m) => !area || areaDe(prod(m.productoId) || idx().pl.get(m.platoId) || '') === area;
 function costeRealMes() {
-  const ini = cierresJuntos((c) => c.fecha < mesM + '-01'),
-    fin = cierresJuntos((c) => c.fecha.slice(0, 7) === mesM),
-    compras = suma(delMes(S.compras), (c) => c.importe),
+  /* En una zona, solo lo suyo: inventarios, compras y ventas de sus platos */
+  const ini = cierresJuntos((c) => (!area || c.area === area) && c.fecha < mesM + '-01'),
+    fin = cierresJuntos((c) => (!area || c.area === area) && c.fecha.slice(0, 7) === mesM),
+    compras = suma(delMes(comprasVista()), (c) => c.importe),
     v = ventasMes(false);
   let teo = 0,
     uds = 0;
@@ -18,7 +20,7 @@ function costeRealMes() {
     Object.keys(v.unidades).forEach((id) => {
       const p = idx().pl.get(id),
         n = Number(v.unidades[id]) || 0;
-      if (p && n > 0) {
+      if (p && n > 0 && enZona(p)) {
         teo += n * costeUd(p);
         uds += n;
       }
@@ -34,9 +36,9 @@ function costeRealMes() {
   };
 }
 function vPanel() {
-  const compras = suma(delMes(S.compras), (c) => c.importe),
-    mermas = suma(delMes(S.mermas), valM),
-    ult = cierresJuntos(),
+  const compras = suma(delMes(comprasVista()), (c) => c.importe),
+    mermas = suma(delMes(S.mermas).filter(mermaDeZona), valM),
+    ult = cierresJuntos((c) => !area || c.area === area),
     pl = S.platos.filter((p) => !p.base),
     fcs = pl.map(fcGen).filter((x) => x != null).concat(fcMenus()),
     cr = costeRealMes();
@@ -104,7 +106,7 @@ function vPanel() {
     '<span class="grow"></span>' +
     expHTML() +
     '</div>' +
-    '<div class="kpis k4"><div class="kpi"><span class="lbl">Compras</span><b>' +
+    '<div class="kpis k4"><div class="kpi"><span class="lbl">Compras · ' + ZONATXT[area] + '</span><b>' +
     fEur.format(compras) +
     '</b></div><div class="kpi"><span class="lbl">Mermas</span><b>' +
     fEur.format(mermas) +

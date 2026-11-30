@@ -96,18 +96,15 @@ function lineaEscaneada(l, pvx) {
   return x;
 }
 const PEND_TXT = 'queda pendiente de aprobar por el encargado';
-/* La zona de lo que entra por un albarán: la de la persona, si es de una sola; si no, la de los
-   productos que ya hay de ese proveedor; y si el proveedor es nuevo, la elegida arriba */
+/* La zona propuesta para una compra nueva: la de la persona, si es de una sola; si no, Barra o Sala
+   cuando están elegidas arriba; si no, la de los productos que ya hay de ese proveedor */
 function zonaCompra(proveedor) {
   if (miArea() !== 'todas') return miArea();
-  const n = norm(proveedor),
-    c = {};
-  if (n)
-    S.productos.forEach((p) => {
-      if (norm(p.proveedor) === n) c[areaDe(p)] = (c[areaDe(p)] || 0) + 1;
-    });
-  return Object.keys(c).sort((a, z) => c[z] - c[a])[0] || areaDe(areaProdNueva());
+  if (area === 'barra' || area === 'sala') return area;
+  return zonaProveedor(proveedor) || 'cocina';
 }
+/* La del albarán que se está revisando: la elegida en su formulario o la propuesta */
+const zonaEscaneo = () => escaneo.area || zonaCompra(escaneo.proveedor);
 /* Un producto del mismo proveedor que se parece, para no crearlo dos veces */
 function parecidoProv(nombre, proveedor) {
   const p = norm(proveedor) ? buscarProv(nombre, proveedor) : null;
@@ -127,7 +124,7 @@ function notaLinea0(l) {
   const p = prod(l.pid);
   if (!p) {
     if (!l.nombre.trim()) return '<span class="hint">No está en Precios</span>';
-    const z = zonaCompra(escaneo.proveedor),
+    const z = zonaEscaneo(),
       s = parecidoProv(l.nombre, escaneo.proveedor);
     return (
       '<label class="check"><input type="checkbox" data-sc="nuevo"' + (l.nuevo ? ' checked' : '') + '> No está en Precios: ' +
@@ -187,6 +184,7 @@ function vEscaneo() {
     '<div class="field"><label for="sc-imp">Importe sin IVA €</label><input class="num" id="sc-imp" data-scg="importe" type="text" inputmode="decimal" value="' +
     esc(show(e.importe)) +
     '"></div>' +
+    '<div class="field"><label for="sc-zona">Zona</label><select id="sc-zona" data-scg="area">' + opsZona(zonaEscaneo()) + '</select></div>' +
     '<div class="field"><label for="sc-rec">Recibido por *</label><input id="sc-rec" data-scg="recibe" type="text" list="dl-equipo" autocomplete="off" value="' + esc(e.recibe || '') + '"></div></div>' +
     (e.archivos && e.archivos.length
       ? '<p class="hint">' + ICO_CLIP + ' Se guardará ' + (e.archivos.length === 1 ? 'el archivo' : 'los ' + e.archivos.length + ' archivos') + ' como prueba: ' + esc(e.archivos.map((f) => f.name).join(', ')) + '</p>'
@@ -259,7 +257,7 @@ async function guardarEscaneo() {
   const lineas = [],
     pend = [],
     pid0 = Date.now().toString(36),
-    zona = zonaCompra(e.proveedor);
+    zona = zonaEscaneo();
   let fuera = 0;
   e.lineas.forEach((l, k) => {
     let p = prod(l.pid);
@@ -302,6 +300,7 @@ async function guardarEscaneo() {
     creado: new Date().toISOString(),
     por: miId || '',
     pendientes: pend,
+    area: zona,
   });
   /* Primero la prueba: así la compra se guarda ya con su foto o documento */
   if (e.archivos && e.archivos.length) {
@@ -330,7 +329,7 @@ async function guardarEscaneo() {
   pintarListas();
   vCompras();
   toast(
-    'Albarán guardado' +
+    'Albarán guardado en ' + ZONATXT[zona] +
       (act ? ' · ' + act + (act === 1 ? ' precio actualizado' : ' precios actualizados') : '') +
       (nue ? ' · ' + nue + (nue === 1 ? ' producto nuevo' : ' productos nuevos') : '') +
       (pas ? ' · ' + pas + (pas === 1 ? ' producto pasado a kg/L' : ' productos pasados a kg/L') : '') +

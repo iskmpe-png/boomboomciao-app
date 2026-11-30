@@ -3,10 +3,10 @@ function informeNuevo() {
   if (pant === 'panel') {
     const cr = costeRealMes(),
       f = [
-        ['Compras del mes', E(suma(delMes(S.compras), (c) => c.importe))],
-        ['Mermas del mes', E(suma(delMes(S.mermas), valM))],
+        ['Compras del mes · ' + ZONATXT[area], E(cr.compras)],
+        ['Mermas del mes', E(suma(delMes(S.mermas).filter(mermaDeZona), valM))],
       ],
-      u = cierresJuntos();
+      u = cierresJuntos((c) => !area || c.area === area);
     if (u) f.push(['Valor del stock (' + fFecha(u.fecha) + ')', E(u.total)]);
     if (cr.real != null) {
       f.push(['Consumo real', E(cr.real)]);

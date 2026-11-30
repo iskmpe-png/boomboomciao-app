@@ -77,7 +77,7 @@ function avisosSemanaHTML() {
 }
 /* Albaranes de los últimos días con su foto, para revisar que se leen bien */
 function albaranesHTML() {
-  const l = S.compras
+  const l = comprasVista()
     .filter((c) => c.archivos.some((a) => !a.borrado && a.tipo === 'foto'))
     .sort((a, z) => (z.fecha + z.id).localeCompare(a.fecha + a.id))
     .slice(0, 6);

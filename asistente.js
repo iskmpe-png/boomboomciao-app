@@ -107,7 +107,7 @@ function contexto() {
     ),
   );
   const cc = delMes(S.compras);
-  L.push('', 'COMPRAS DE ' + fMes(mesM).toUpperCase() + ': total ' + fEur.format(suma(cc, (c) => c.importe)));
+  L.push('', 'COMPRAS DE ' + fMes(mesM).toUpperCase() + ': total ' + fEur.format(suma(cc, (c) => c.importe)) + ' (' + ZONAS_INV.map((z) => ZONATXT[z] + ' ' + fEur.format(suma(cc.filter((c) => zonaDeCompra(c) === z), (c) => c.importe))).join(', ') + ')');
   cc.slice(0, 80).forEach((c) =>
     L.push(
       '- ' +

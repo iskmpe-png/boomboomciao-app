@@ -37,6 +37,16 @@ V.addEventListener('input', (e) => {
 V.addEventListener('change', (e) => {
   const t = e.target;
   if (nuevoChange(e)) return;
+  if (t.dataset.coZona) {
+    const c = S.compras.find((x) => x.id === t.dataset.coZona);
+    if (c) {
+      c.area = t.value;
+      guardar('compras', c, true);
+      vCompras();
+      toast('Compra pasada a ' + ZONATXT[c.area] + '.');
+    }
+    return;
+  }
   if (t.id === 'f-cprov') {
     filCompra = t.value;
     lim.compras = 30;

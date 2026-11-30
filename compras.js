@@ -36,11 +36,49 @@ function nombresEquipo() {
 const ICO_CLIP =
   '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6L15 7.3"/></svg>';
 const importeLinea = (l) => r3(l.cantidad * l.precio);
+/* ---- Cada compra es de una zona ---- */
+const mayorZona = (c) => Object.keys(c).sort((a, z) => c[z] - c[a])[0] || '';
+/* La zona de los productos que ya hay de un proveedor */
+function zonaProveedor(proveedor) {
+  const n = norm(proveedor),
+    c = {};
+  if (n)
+    S.productos.forEach((p) => {
+      if (norm(p.proveedor) === n) c[areaDe(p)] = (c[areaDe(p)] || 0) + 1;
+    });
+  return mayorZona(c);
+}
+/* La indicada al subirla o cambiada después; si no, la de la mayor parte de sus productos (en euros);
+   si no, la del proveedor; si no, la de quien la subió */
+function zonaDeCompra(c) {
+  if (c.area) return c.area;
+  const s = {};
+  c.lineas.forEach((l) => {
+    const p = prod(l.productoId);
+    if (p) s[areaDe(p)] = (s[areaDe(p)] || 0) + Math.max(importeLinea(l), 0.01);
+  });
+  const m = miembros.find((x) => x.user_id === c.por);
+  return mayorZona(s) || zonaProveedor(c.proveedor) || (m && ZONAS_INV.indexOf(m.area) >= 0 ? m.area : 'cocina');
+}
+/* Las compras de la zona elegida arriba; en «Todo», todas */
+const comprasVista = () => (area ? S.compras.filter((c) => zonaDeCompra(c) === area) : S.compras);
+const opsZona = (sel) => ZONAS_INV.map((z) => '<option value="' + z + '"' + (z === sel ? ' selected' : '') + '>' + ZONATXT[z] + '</option>').join('');
+/* En «Todo»: cuánto se lleva comprado en cada zona este mes */
+function zonasComprasHTML() {
+  const l = delMes(S.compras),
+    tt = suma(l, (c) => c.importe);
+  return ZONAS_INV.map((z) => {
+    const de = l.filter((c) => zonaDeCompra(c) === z),
+      imp = suma(de, (c) => c.importe),
+      pct = tt > 0 ? (imp / tt) * 100 : 0;
+    return '<div class="fila-barra"><span>' + ZONATXT[z] + ' <small class="hint">' + de.length + (de.length === 1 ? ' albarán' : ' albaranes') + '</small></span><span class="v">' + fNum(pct, 0) + ' % · ' + fEur.format(imp) + '</span><span class="pista"><i style="width:' + pct + '%"></i></span></div>';
+  }).join('');
+}
 function compraHTML(c) {
   const vivos = c.archivos.filter((a) => !a.borrado).length;
   return (
     '<details class="compra" data-id="' + esc(c.id) + '"><summary class="row"><span class="n"><b>' + esc(c.proveedor || 'Sin proveedor') + '</b><span>' +
-    esc((c.albaran ? 'Nº ' + c.albaran + ' · ' : '') + (c.lineas.length ? c.lineas.length + (c.lineas.length === 1 ? ' producto' : ' productos') : 'sin desglose') + (c.recibe ? ' · recibió ' + c.recibe : '')) +
+    esc((area ? '' : ZONATXT[zonaDeCompra(c)] + ' · ') + (c.albaran ? 'Nº ' + c.albaran + ' · ' : '') + (c.lineas.length ? c.lineas.length + (c.lineas.length === 1 ? ' producto' : ' productos') : 'sin desglose') + (c.recibe ? ' · recibió ' + c.recibe : '')) +
     '</span></span><span class="d"><b>' + fEur.format(c.importe) + '</b>' + (vivos ? '<span class="clip" title="Tiene prueba">' + ICO_CLIP + vivos + '</span>' : c.archivos.length ? '<span class="hint">archivado</span>' : '') + '</span></summary>' +
     '<div class="compra-d">' +
     (c.lineas.length
@@ -51,6 +89,9 @@ function compraHTML(c) {
     (c.pendientes.length ? '<div class="rows">' + c.pendientes.map((x) => filaPend({ c: c, x: x }, false)).join('') + '</div>' : '') +
     cuadreHTML(c.proveedor, c.fecha, c.lineas, c.id) +
     '<p class="hint">' + esc(fFecha(c.fecha)) + (c.recibe ? ' · Recibió: ' + esc(c.recibe) : '') + (nombre(c.por) ? ' · Lo subió: ' + esc(nombre(c.por)) : '') + (c.creado ? ' · ' + esc(new Date(c.creado).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : '') + '</p>' +
+    (puede(2) || esMio(c)
+      ? '<div class="field corto"><label for="cz-' + esc(c.id) + '">Zona de esta compra</label><select id="cz-' + esc(c.id) + '" data-co-zona="' + esc(c.id) + '">' + opsZona(zonaDeCompra(c)) + '</select></div>'
+      : '') +
     '<div class="acciones">' +
     c.archivos
       .map((a, k) =>
@@ -65,11 +106,12 @@ function compraHTML(c) {
   );
 }
 function listaCompras() {
-  const todas = delMes(S.compras),
+  const todas = delMes(comprasVista()),
     l = todas.filter((c) => !filCompra || c.proveedor === filCompra).sort((a, z) => z.fecha.localeCompare(a.fecha) || z.creado.localeCompare(a.creado)),
     total = suma(l, (c) => c.importe);
   $('c-total').textContent = fEur.format(total);
-  $('c-n').textContent = l.length === 1 ? '1 albarán' : l.length + ' albaranes';
+  $('c-n').textContent = (l.length === 1 ? '1 albarán' : l.length + ' albaranes') + ' · ' + (area ? ZONATXT[area] : 'todas las zonas');
+  if ($('c-zona')) $('c-zona').innerHTML = zonasComprasHTML();
   /* Agrupadas por día, de la más reciente a la más antigua */
   let html = '',
     dia = '';
@@ -83,7 +125,7 @@ function listaCompras() {
   });
   $('lista-compras').innerHTML = l.length
     ? html + masHTML('compras', l.length)
-    : '<p class="hint" style="padding:10px 0">Sin compras apuntadas en ' + esc(fMes(mesM).toLowerCase()) + (filCompra ? ' de ' + esc(filCompra) : '') + '.</p>';
+    : '<p class="hint" style="padding:10px 0">Sin compras ' + (area ? 'de ' + ZONATXT[area] + ' ' : '') + 'apuntadas en ' + esc(fMes(mesM).toLowerCase()) + (filCompra ? ' de ' + esc(filCompra) : '') + '.</p>';
   const pm = {};
   todas.forEach((c) => {
     const k = c.proveedor || 'Sin proveedor';
@@ -136,7 +178,7 @@ function vCompras() {
     $('vista').innerHTML = vEscaneo();
     return;
   }
-  const provs = [...new Set(delMes(S.compras).map((c) => c.proveedor).filter(Boolean))].sort((a, z) => a.localeCompare(z, 'es'));
+  const provs = [...new Set(delMes(comprasVista()).map((c) => c.proveedor).filter(Boolean))].sort((a, z) => a.localeCompare(z, 'es'));
   if (filCompra && provs.indexOf(filCompra) < 0) filCompra = '';
   $('vista').innerHTML =
     '<div class="bar">' +
@@ -147,9 +189,11 @@ function vCompras() {
     '</div>' +
     pendientesHTML() +
     avisoKgLHTML() +
+    (area ? '' : '<section class="card"><h3>Total por zona</h3><div class="barras" id="c-zona"></div></section>') +
     '<div class="dos"><div class="col"><section class="card"><details class="nueva-compra"><summary>Apuntar una compra a mano</summary><form id="form-compra" class="editor m6" style="margin:0" novalidate>' +
     '<div class="field"><label for="co-fecha">Fecha</label><input id="co-fecha" type="date" value="' + hoy() + '"></div><div class="field"><label for="co-prov">Proveedor</label><input id="co-prov" type="text" list="dl-proveedores" autocomplete="off"></div>' +
     '<div class="field"><label for="co-alb">Nº de albarán</label><input id="co-alb" type="text" autocomplete="off" placeholder="opcional"></div><div class="field"><label for="co-imp">Importe sin IVA €</label><input class="num" id="co-imp" type="text" inputmode="decimal" placeholder="0,00"></div>' +
+    '<div class="field"><label for="co-zona">Zona</label><select id="co-zona">' + (area ? '' : '<option value="">Según el proveedor</option>') + opsZona(area) + '</select></div>' +
     '<div class="field"><label for="co-rec">Recibido por *</label><input id="co-rec" type="text" list="dl-equipo" autocomplete="off" value="' + esc(miNombre()) + '"></div>' +
     '<div class="field"><label for="co-arch">Foto o documento</label><input id="co-arch" type="file" accept="image/*,.pdf,.xlsx,.xls,.csv" multiple></div>' +
     '<button class="btn primary full" type="submit">Apuntar compra</button><span class="hint full" id="co-msg" aria-live="polite"></span></form></details></section>' +

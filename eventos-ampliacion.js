@@ -140,6 +140,7 @@ function nuevoSubmit(f) {
       recibe: rec,
       creado: new Date().toISOString(),
       por: miId || '',
+      area: $('co-zona').value || zonaCompra(pv),
     });
     S.compras.push(c);
     guardar('compras', c, true);
@@ -151,7 +152,7 @@ function nuevoSubmit(f) {
     } else {
       $('co-alb').value = '';
       $('co-imp').value = '';
-      msg.textContent = 'Compra apuntada.';
+      msg.textContent = 'Compra apuntada en ' + ZONATXT[c.area] + '.';
       listaCompras();
       $('co-prov').focus();
     }

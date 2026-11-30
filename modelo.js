@@ -167,6 +167,8 @@ const nCompra = (c) => ({
   por: String(c.por || ''),
   /* Quién recibió la mercancía (obligatorio) y las pruebas guardadas en el archivo de albaranes */
   recibe: String(c.recibe || ''),
+  /* Zona de la compra. Vacía en las antiguas: se deduce de lo que llevan (ver zonaDeCompra) */
+  area: c.area === 'cocina' || c.area === 'barra' || c.area === 'sala' ? c.area : '',
   archivos: (Array.isArray(c.archivos) ? c.archivos : [])
     .filter((a) => a && typeof a.ruta === 'string')
     .map((a) => ({
