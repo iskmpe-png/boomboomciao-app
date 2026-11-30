@@ -21,9 +21,9 @@ function nombresProv() {
   return ns.sort((a, z) => a.localeCompare(z, 'es'));
 }
 function vProveedores() {
-  const ns = nombresProv(),
+  const ns = nombresProv().filter(verProveedor),
     cnt = {};
-  S.productos.forEach((p) => {
+  S.productos.filter(enZona).forEach((p) => {
     if (p.proveedor) cnt[p.proveedor] = (cnt[p.proveedor] || 0) + 1;
   });
   $('vista').innerHTML =

@@ -107,7 +107,7 @@ const fcMenu = (e) => {
   const c = costeMenu(e);
   return e.precio > 0 && c > 0 ? (c / (e.precio / 1.1)) * 100 : null;
 };
-const fcMenus = () => S.eventos.map(fcMenu).filter((x) => x != null);
+const fcMenus = () => S.eventos.filter(verMenu).map(fcMenu).filter((x) => x != null);
 const usos = (id) => S.platos.filter((p) => p.ingredientes.some((i) => i.productoId === id)).length;
 const usosBase = (id) => S.platos.filter((p) => p.ingredientes.some((i) => i.baseId === id)).length;
 const rinde = (p) =>

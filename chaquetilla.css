@@ -456,3 +456,10 @@ span.ho-d { cursor: default; }
 
 /* ---- Inventario general: título de cada zona ---- */
 .inv-zona-t { margin: 18px 0 0; }
+
+/* ---- Cajas: unidades por caja y el detalle en pequeño ---- */
+.sc-caja { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sc-caja[hidden] { display: none; }
+.caja-l { display: block; font-size: 0.78rem; color: var(--muted, #6b6b6b); }
+/* En el móvil el precio de la caja tiene que caber entero */
+@media (max-width: 560px) { .sc-l .precio input.num { padding-left: 6px; padding-right: 6px; min-width: 4.6em; } .sc-l .precio select { padding-left: 8px; padding-right: 2px; } .sc-g.con-caja { grid-template-columns: minmax(0, 0.6fr) minmax(0, 1.8fr) auto; } }

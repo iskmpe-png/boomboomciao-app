@@ -1,5 +1,103 @@
 /* ---- Escáner de albaranes ---- */
 let escaneo = null;
+
+/* ---- Lo aprendido de los albaranes ya guardados ----
+   Por proveedor y texto de la línea: con qué producto se enlazó, con qué nombre y unidad se apuntó
+   y qué propuestas se rechazaron. No hace falta guardar nada aparte: sale de las compras. */
+const claveLinea = (prov, desc) => norm(prov) + '|' + norm(desc);
+function memoriaAlbaranes() {
+  const m = new Map();
+  S.compras
+    .slice()
+    .sort((a, z) => String(a.creado || a.fecha).localeCompare(String(z.creado || z.fecha)))
+    .forEach((c) => {
+      const contados = {};
+      c.lineas.forEach((l) => {
+        if (!l.desc) return;
+        const k = claveLinea(c.proveedor, l.desc),
+          x = m.get(k) || { no: {} };
+        x.ultima = l;
+        /* Cada albarán cuenta una sola vez por línea y propuesta */
+        (l.no || []).forEach((t) => {
+          if (contados[k + t]) return;
+          contados[k + t] = true;
+          x.no[t] = (x.no[t] || 0) + 1;
+        });
+        m.set(k, x);
+      });
+    });
+  return m;
+}
+/* A la segunda vez que se dice que no a algo, no se vuelve a proponer */
+const NO_MAX = 2;
+const callada = (l, tipo) => !!(l.vetos && l.vetos[tipo] >= NO_MAX);
+/* Un producto del mismo proveedor cuyo nombre está (casi entero) en lo escrito */
+const palabras = (t) => norm(t).replace(/[^a-z0-9]+/g, ' ').trim().split(' ');
+function parecidoProv(nombre, proveedor) {
+  const pv = norm(proveedor),
+    n = ' ' + palabras(nombre).join(' ') + ' ';
+  if (!pv) return null;
+  let mejor = null,
+    pm = 0;
+  S.productos.forEach((p) => {
+    if (norm(p.proveedor) !== pv) return;
+    const t = palabras(p.nombre).filter((x) => x.length > 2);
+    if (!t.length) return;
+    const parte = t.filter((x) => n.indexOf(' ' + x + ' ') >= 0).length / t.length,
+      s = parte + t.length / 100;
+    if (parte >= 0.75 && s > pm) {
+      pm = s;
+      mejor = p;
+    }
+  });
+  return mejor;
+}
+
+/* ---- Lectura con IA: primero el modelo rápido; si las cuentas no cuadran, el preciso ---- */
+const sumaLeida = (d) => suma(d.lineas || [], (l) => Number(l.importe) || (Number(l.cantidad) || 0) * (Number(l.precio) || 0));
+/* Cuánto se aleja una lectura de lo que dice el documento (0 = cuadra) */
+function desvio(d) {
+  if (!d || !Array.isArray(d.lineas) || !d.lineas.length) return 9;
+  const base = Number(d.base_imponible) || 0;
+  if (base > 0) return Math.abs(sumaLeida(d) - base) / base;
+  return d.lineas.some((l) => !(Number(l.cantidad) > 0) || !(Number(l.precio) > 0 || Number(l.importe) > 0)) ? 1 : 0;
+}
+/* Hasta 4 páginas por consulta; si hay más, se leen por tandas (de dos en dos) y se juntan las líneas */
+async function leerTandas(pr, imgs, nivel) {
+  const tandas = [];
+  for (let k = 0; k < Math.max(1, imgs.length); k += 4) tandas.push(imgs.slice(k, k + 4));
+  const rs = await enParalelo(
+    tandas,
+    (t, k) => sAPI.json(pr + (tandas.length > 1 ? '\nEstas son las páginas ' + (k * 4 + 1) + ' a ' + (k * 4 + t.length) + ' de ' + imgs.length + '.' : ''), { images: t, cache: false, nivel: nivel }),
+    2,
+  );
+  const d = Object.assign({}, rs[0] || {});
+  rs.slice(1).forEach((r) => {
+    if (!r) return;
+    d.lineas = (Array.isArray(d.lineas) ? d.lineas : []).concat(Array.isArray(r.lineas) ? r.lineas : []);
+    if (!d.total && r.total) d.total = r.total;
+    if (!d.base_imponible && r.base_imponible) d.base_imponible = r.base_imponible;
+  });
+  return d;
+}
+async function leerAlbaran(pr, imgs) {
+  let rapida = null;
+  try {
+    rapida = await leerTandas(pr, imgs, 'simple');
+  } catch (e) {}
+  if (rapida && desvio(rapida) <= 0.03) return rapida;
+  if (escaneo) {
+    escaneo.repaso = true;
+    if (pant === 'compras') vCompras();
+  }
+  try {
+    const fina = await leerTandas(pr, imgs, 'alto');
+    return !rapida || desvio(fina) <= desvio(rapida) ? fina : rapida;
+  } catch (e) {
+    if (rapida && desvio(rapida) < 9) return rapida;
+    throw e;
+  }
+}
 async function escanear() {
   if (!sAPI) {
     toast('La lectura de albaranes necesita la IA activada.');
@@ -13,54 +111,30 @@ async function escanear() {
   try {
     const textos = [],
       imgs = [];
-    for (const f of fs) {
-      const d = await leerDocumento(f);
+    (await enParalelo(fs, leerDocumento, 3)).forEach((d) => {
       textos.push(...d.textos);
       imgs.push(...d.imagenes);
-    }
+    });
     const pr =
       'Esto es UN albarán o factura de proveedor de un restaurante en España' + (imgs.length > 1 ? ', en varias páginas' : '') + '. Extrae los datos y responde SOLO con JSON con esta forma exacta:\n' +
-      '{"proveedor":"nombre comercial del proveedor","fecha":"AAAA-MM-DD","albaran":"número de albarán o factura","base_imponible":número sin IVA o null,"total":número con IVA o null,"lineas":[{"descripcion":"texto de la línea tal cual","producto":"nombre EXACTO de la lista de productos si es claramente el mismo producto (misma variedad y presentación), si no \\"\\"","cantidad":número,"unidad":"kg"|"l"|"ud","contenido":número o null,"contenido_unidad":"g"|"kg"|"ml"|"cl"|"l"|null,"precio":número,"importe":número}]}\n' +
+      '{"proveedor":"nombre comercial del proveedor","fecha":"AAAA-MM-DD","albaran":"número de albarán o factura","base_imponible":número sin IVA o null,"total":número con IVA o null,"lineas":[{"descripcion":"nombre del producto tal como está escrito","cantidad":número,"unidad":"kg"|"l"|"ud"|"caja","unidades_por_caja":número o null,"contenido":número o null,"contenido_unidad":"g"|"kg"|"ml"|"cl"|"l"|null,"precio":número,"importe":número}]}\n' +
       'Cómo rellenar cada línea, copiando lo que pone el documento SIN hacer tú las cuentas:\n' +
-      '- cantidad y unidad: lo que se factura. Si se cobra al peso o al volumen ("2,350 kg", "5 L") usa "kg" o "l". Si se cobra por unidades, botes, botellas, latas, bolsas, bandejas, cajas o paquetes, usa "ud" y cantidad = cuántos.\n' +
-      '- contenido y contenido_unidad: SOLO cuando unidad es "ud": cuánto pesa o trae CADA una de esas unidades según la descripción o el documento ("Nata 1L" → 1 y "l"; "Rúcula bandeja 125 g" → 125 y "g"; "Agua caja 6x1,5L" facturada por cajas → 9 y "l"; "Atún lata 1,8 kg" → 1.8 y "kg"). Si no lo dice en ningún sitio, null. No lo inventes ni lo supongas.\n' +
-      '- precio: precio de UNA unidad facturada (un kg, un litro o una unidad/caja), sin IVA y con el descuento de la línea ya aplicado.\n' +
+      '- descripcion: copia el texto del producto letra por letra (mismas palabras, abreviaturas, marcas y medidas). No lo traduzcas, resumas ni corrijas.\n' +
+      '- cantidad y unidad: lo que factura el documento, con su unidad. KG → "kg"; L o LTR → "l"; cajas o packs → "caja" y cantidad = cuántas cajas; UD, UN, botes, botellas, latas, bolsas, bandejas o paquetes sueltos → "ud" y cantidad = cuántos.\n' +
+      '- unidades_por_caja: SOLO cuando unidad es "caja": cuántas unidades trae cada caja (en "24x33cl" son 24). Si no lo dice, null.\n' +
+      '- contenido y contenido_unidad: SOLO con "ud" o "caja": cuánto pesa o trae CADA unidad suelta ("Nata 1L" → 1 y "l"; "Rúcula bandeja 125 g" → 125 y "g"; en "24x33cl" → 33 y "cl"). Si no lo dice en ningún sitio, null. No lo inventes.\n' +
+      '- precio: precio de UNA unidad facturada (de una caja si unidad es "caja"), sin IVA y con el descuento de la línea ya aplicado.\n' +
       '- importe: importe de la línea sin IVA.\n' +
-      'Ejemplo: «10 Nata 250ml 5,00 50,00» → {"cantidad":10,"unidad":"ud","contenido":250,"contenido_unidad":"ml","precio":5,"importe":50}. Números con punto decimal. Si un dato no se lee, null. No inventes líneas. No incluyas como línea los totales, el IVA, los portes ni los descuentos generales.\n' +
+      'Números con punto decimal. Si un dato no se lee, null. No inventes líneas. No incluyas como línea los totales, el IVA, los portes ni los descuentos generales.\n' +
       'Proveedores conocidos: ' +
       proveedores().join(', ') +
-      '\nProductos conocidos: ' +
-      S.productos.map((p) => p.nombre + (p.proveedor ? ' (' + p.proveedor + ')' : '')).join('; ').slice(0, 30000) +
       (textos.length ? '\n\nTEXTO DEL DOCUMENTO (las columnas van separadas por ;):\n' + textos.join('\n').slice(0, 30000) : '');
-    /* Hasta 4 páginas por consulta; si hay más, se leen por tandas y se juntan las líneas */
-    let d = null;
-    const tandas = [];
-    for (let k = 0; k < Math.max(1, imgs.length); k += 4) tandas.push(imgs.slice(k, k + 4));
-    for (let k = 0; k < tandas.length; k++) {
-      const r = await sAPI.json(pr + (tandas.length > 1 ? '\nEstas son las páginas ' + (k * 4 + 1) + ' a ' + (k * 4 + tandas[k].length) + ' de ' + imgs.length + '.' : ''), { images: tandas[k], cache: false, nivel: 'alto' });
-      if (!d) d = r || {};
-      else if (r && Array.isArray(r.lineas)) d.lineas = (Array.isArray(d.lineas) ? d.lineas : []).concat(r.lineas);
-      if (d && r && !d.total && r.total) d.total = r.total;
-      if (d && r && !d.base_imponible && r.base_imponible) d.base_imponible = r.base_imponible;
-    }
+    const d = await leerAlbaran(pr, imgs);
     const prov = String((d && d.proveedor) || '').trim(),
-      pvx = proveedores().filter((x) => norm(x) === norm(prov))[0] || prov;
-    const lineas = (Array.isArray(d && d.lineas) ? d.lineas : []).map((l) => lineaEscaneada(l, pvx));
-    lineas.forEach((l) => {
-      const p = prod(l.pid);
-      /* El producto está en €/ud y el albarán dice cuánto trae: se propone pasarlo a €/kg o €/L */
-      l.pasar = !!(p && puedeArea(p) && p.unidad === 'ud' && l.conv && l.unidad !== 'ud');
-      l.act = !!(
-        p &&
-        puedeArea(p) &&
-        (p.unidad === l.unidad || l.pasar) &&
-        l.precio > 0 &&
-        Math.abs(p.precio - l.precio) >= 0.005 &&
-        (!p.proveedor || !pvx || norm(p.proveedor) === norm(pvx))
-      );
-      /* Lo que no está en Precios viene marcado para entrar (o para pedirlo, si no puede aprobar) */
-      l.nuevo = !p && !!l.nombre.trim();
-    });
+      pvx = proveedores().filter((x) => norm(x) === norm(prov))[0] || prov,
+      memo = memoriaAlbaranes();
+    const lineas = (Array.isArray(d && d.lineas) ? d.lineas : []).map((l) => lineaEscaneada(l, pvx, memo));
+    lineas.forEach((l) => proponer(l, pvx));
     const fe = /^\d{4}-\d{2}-\d{2}$/.test((d && d.fecha) || '') ? d.fecha : hoy();
     escaneo = {
       estado: 'revisar',
@@ -79,8 +153,9 @@ async function escanear() {
   }
   if (pant === 'compras') vCompras();
 }
-/* Una línea leída por la IA → línea de la app, ya en kg o L si se sabe cuánto trae cada unidad */
-function lineaEscaneada(l, pvx) {
+/* Una línea leída por la IA → línea de la app. El nombre y la unidad son los del albarán, salvo que
+   ya esté enlazada a un producto en kg o L, o que otra vez se corrigiera a mano */
+function lineaEscaneada(l, pvx, memo) {
   const u = ['kg', 'l', 'ud'].indexOf(l.unidad) >= 0 ? l.unidad : 'ud',
     c = Number(l.cantidad) || 0,
     im = Number(l.importe) || 0;
@@ -88,12 +163,71 @@ function lineaEscaneada(l, pvx) {
   if (!pr && im && c) pr = im / c;
   /* Si precio × cantidad no cuadra con el importe, manda el importe (la IA a veces lee mal una columna) */
   if (im > 0 && c > 0 && pr > 0 && Math.abs(pr * c - im) / im > 0.15) pr = im / c;
-  const desc = String(l.descripcion || ''),
-    p = prodPorNombre(l.producto) || buscarProv(desc, pvx),
-    x = { desc: desc, nombre: p ? p.nombre : desc, pid: p ? p.id : '', cantidad: c, unidad: u, precio: r3(pr), importe: im },
-    k = aKgL({ cantidad: c, unidad: u, precio: pr, importe: im, contenido: l.contenido, contenido_unidad: l.contenido_unidad, desc: desc + ' ' + (p ? p.nombre : '') });
-  if (k) Object.assign(x, k);
+  const desc = String(l.descripcion || '').trim(),
+    m = memo ? memo.get(claveLinea(pvx, desc)) : null,
+    antes = m && m.ultima,
+    vetos = m ? m.no : {};
+  let p = (antes && prod(antes.productoId)) || prodPorNombre(desc),
+    porParecido = false;
+  if (!p && !(antes && !antes.productoId && vetos.parecido) && !(vetos.parecido >= NO_MAX)) {
+    p = parecidoProv(desc, pvx);
+    porParecido = !!p;
+  }
+  /* ¿Va por cajas? Solo en barra: lo que se hizo la otra vez; si no, lo que dice el albarán */
+  const enCaja = l.unidad === 'caja',
+    texto = cajaDe(desc),
+    nCaja = numCaja(l.unidades_por_caja) || (texto && texto.n) || 0,
+    cu = FMT_U[String(l.contenido_unidad || '').toLowerCase().trim()],
+    mlIA = enCaja && cu && cu[0] === 'l' ? (Number(l.contenido) || 0) * cu[1] : 0;
+  let caja = null;
+  if (antes && antes.caja) caja = { cajas: c, n: antes.caja.n, ml: antes.caja.ml, precio: r3(pr) };
+  else if (!(antes && antes.sinCaja) && zonaCompra(pvx) === 'barra' && (enCaja || (texto && pr >= 4)))
+    caja = { cajas: c, n: nCaja || (p && p.caja && p.caja.n) || 0, ml: mlIA || (texto && texto.ml) || (p && p.caja && p.caja.ml) || 0, precio: r3(pr) };
+  /* Una caja fuera de barra es una unidad con todo su contenido */
+  const total = enCaja && nCaja && Number(l.contenido) > 0 ? Number(l.contenido) * nCaja : l.contenido;
+  const orig = { cantidad: c, unidad: u, precio: r3(pr) },
+    alt = caja ? null : aKgL({ cantidad: c, unidad: u, precio: pr, importe: im, contenido: total, contenido_unidad: l.contenido_unidad, desc: desc + ' ' + (p ? p.nombre : '') }),
+    x = Object.assign(
+      { desc: desc, nombre: p ? p.nombre : (antes && !antes.productoId && antes.nombre) || desc, pid: p ? p.id : '', importe: im, orig: orig, alt: alt, vetos: vetos, porParecido: porParecido },
+      orig,
+    );
+  if (caja) {
+    x.caja = caja;
+    aplicarCaja(x);
+    return x;
+  }
+  if (antes && antes.sinCaja) x.sinCaja = true;
+  if (alt && (antes ? !!antes.conv : !!(p && p.unidad === alt.unidad))) Object.assign(x, alt);
+  /* La unidad que se corrigió a mano la otra vez */
+  else if (antes && !antes.conv && !antes.caja && antes.unidad !== u) x.unidad = antes.unidad;
   return x;
+}
+/* El producto al que afectaría guardar la línea: el enlazado, o el que se va a renombrar */
+const prodDeLinea = (l) => prod(l.pid) || (l.antes && l.modo === 'renombrar' ? prod(l.antes) : null);
+/* Un precio que se multiplica o divide por más de tres suele ser una unidad mal puesta (una caja
+   apuntada como unidad): no se marca solo */
+const saltoRaro = (l, p) => !!(p && p.precio > 0.01 && (l.precio > p.precio * 3 || l.precio < p.precio / 3));
+/* Qué se propone hacer en Precios con una línea (lo marcado por defecto) */
+function proponer(l, prov, aMano) {
+  aplicarCaja(l);
+  const p = prodDeLinea(l),
+    no = l.dijoNo || (l.dijoNo = {});
+  l.pasar = !!(p && puedeArea(p) && p.unidad === 'ud' && l.conv && l.unidad !== 'ud' && !no.pasar && !callada(l, 'pasar'));
+  l.act = !!(
+    p &&
+    puedeArea(p) &&
+    (p.unidad === l.unidad || l.pasar) &&
+    l.precio > 0 &&
+    Math.abs(p.precio - l.precio) >= 0.005 &&
+    !no.act &&
+    !callada(l, 'act') &&
+    !saltoRaro(l, p) &&
+    (aMano || !p.proveedor || !prov || norm(p.proveedor) === norm(prov))
+  );
+  l.nuevo = !prod(l.pid) && (!l.antes || l.modo === 'nuevo') && !!l.nombre.trim() && (l.forzado || (!no.nuevo && !callada(l, 'nuevo')));
+  /* Lo que se ha llegado a proponer: si luego no se acepta, cuenta como un «no» */
+  const o = l.ofrecido || (l.ofrecido = {});
+  ['act', 'pasar', 'nuevo'].forEach((k) => l[k] && (o[k] = true));
 }
 const PEND_TXT = 'queda pendiente de aprobar por el encargado';
 /* La zona propuesta para una compra nueva: la de la persona, si es de una sola; si no, Barra o Sala
@@ -105,55 +239,95 @@ function zonaCompra(proveedor) {
 }
 /* La del albarán que se está revisando: la elegida en su formulario o la propuesta */
 const zonaEscaneo = () => escaneo.area || zonaCompra(escaneo.proveedor);
-/* Un producto del mismo proveedor que se parece, para no crearlo dos veces */
-function parecidoProv(nombre, proveedor) {
-  const p = norm(proveedor) ? buscarProv(nombre, proveedor) : null;
-  return p && norm(p.proveedor) === norm(proveedor) ? p : null;
-}
-/* Enlaza una línea con un producto elegido a mano (o la suelta, con p vacío) */
+/* Enlaza una línea con un producto elegido a mano (o la suelta, con p vacío). Al soltarla cambiando
+   el nombre se recuerda cuál era, para ofrecer renombrarlo */
 function enlazarLinea(l, p) {
+  if (!p && l.pid) l.antes = l.pid;
+  if (p) l.antes = '';
+  if ((p ? p.id : '') !== l.pid) l.ofrecido = {};
   l.pid = p ? p.id : '';
-  l.pasar = !!(p && puedeArea(p) && p.unidad === 'ud' && l.conv && l.unidad !== 'ud');
-  l.act = !!(p && puedeArea(p) && (p.unidad === l.unidad || l.pasar) && l.precio > 0 && Math.abs(p.precio - l.precio) >= 0.005);
-  if (!p) l.nuevo = !l.noCrear && !!l.nombre.trim();
+  l.porParecido = false;
+  const ant = l.antes ? prod(l.antes) : null;
+  l.modo = !ant ? '' : l.modo === 'nuevo' || !puedeArea(ant) || callada(l, 'renombrar') ? 'nuevo' : 'renombrar';
+  proponer(l, escaneo ? escaneo.proveedor : '', true);
+}
+const scBoton = (act, texto, extra) => '<button class="link" type="button" data-act="' + act + '"' + (extra || '') + '>' + texto + '</button>';
+const scMarca = (campo, marcada, texto) => '<label class="check"><input type="checkbox" data-sc="' + campo + '"' + (marcada ? ' checked' : '') + '> ' + texto + '</label>';
+/* La unidad: como viene en el albarán o pasada a kg/L */
+function unidadHTML(l) {
+  if (l.caja) return cajaNotaHTML(l.caja);
+  const o = l.orig;
+  if (l.conv)
+    return (
+      '<span class="hint sc-conv">' + esc(convTxt(l.conv, l.cantidad, l.precio)) + '</span>' +
+      (o ? scBoton('sc-conv', 'Dejarlo como en el albarán (' + fNum(o.cantidad, 3) + ' ' + UDI[o.unidad] + ' a ' + fEur.format(o.precio) + ')') : '')
+    );
+  if (l.alt && !callada(l, 'conv'))
+    return scBoton('sc-conv', 'Pasar a ' + UDP[l.alt.unidad] + ' (' + fNum(l.alt.cantidad, 3) + ' ' + UDI[l.alt.unidad] + ' a ' + fEur.format(l.alt.precio) + ')');
+  return '';
 }
 function notaLinea(l) {
-  return (l.conv ? '<span class="hint sc-conv">' + esc(convTxt(l.conv, l.cantidad, l.precio)) + '</span>' : '') + notaLinea0(l);
+  return unidadHTML(l) + notaLinea0(l);
 }
-function notaLinea0(l) {
-  const p = prod(l.pid);
-  if (!p) {
-    if (!l.nombre.trim()) return '<span class="hint">No está en Precios</span>';
-    const z = zonaEscaneo(),
-      s = parecidoProv(l.nombre, escaneo.proveedor);
-    return (
-      '<label class="check"><input type="checkbox" data-sc="nuevo"' + (l.nuevo ? ' checked' : '') + '> No está en Precios: ' +
-      (puedeArea(z) ? 'crearlo en ' + ZONATXT[z] : 'pedir al encargado que lo cree') + '</label>' +
-      (s ? '<button class="link" type="button" data-act="sc-usar" data-id="' + esc(s.id) + '">¿Es «' + esc(s.nombre) + '»? Usar ese</button>' : '')
-    );
-  }
+function precioHTML(l, p) {
   const otro = p.proveedor && escaneo.proveedor && norm(p.proveedor) !== norm(escaneo.proveedor),
     dif = l.precio > 0 && Math.abs(p.precio - l.precio) >= 0.005;
   if (p.unidad === 'ud' && l.conv && l.unidad !== 'ud' && puedeArea(p))
-    return (
-      '<label class="check"><input type="checkbox" data-sc="pasar"' + (l.pasar ? ' checked' : '') + '> Pasar «' + esc(p.nombre) + '» a ' + UDP[l.unidad] +
-      ' (1 ud = ' + medTxt(l.conv.c, l.conv.u) + ') y poner ' + fEur.format(l.precio) + '. Las fichas que lo usan se ajustan solas.</label>'
-    );
+    return callada(l, 'pasar')
+      ? ''
+      : scMarca('pasar', l.pasar, 'Pasar «' + esc(p.nombre) + '» a ' + UDP[l.unidad] + ' (1 ud = ' + medTxt(l.conv.c, l.conv.u) + ') y poner ' + fEur.format(l.precio) + '. Las fichas que lo usan se ajustan solas.');
   if (p.unidad !== l.unidad)
-    return '<span class="hint">En Precios va en ' + UDP[p.unidad] + (puedeArea(p) ? ': revisa la unidad antes de actualizar.' : ': el cambio de formato ' + PEND_TXT + '.') + '</span>';
+    return callada(l, 'pasar') ? '' : '<span class="hint">En Precios va en ' + UDP[p.unidad] + (puedeArea(p) ? ': revisa la unidad antes de actualizar.' : ': el cambio de formato ' + PEND_TXT + '.') + '</span>';
   if (!dif) return '<span class="hint">Mismo precio que en Precios.</span>';
+  if (callada(l, 'act')) return '';
   return (
+    (saltoRaro(l, p) ? '<span class="hint" style="color:var(--warn)">El precio cambia mucho: revisa la unidad antes de actualizar.</span>' : '') +
     (puedeArea(p)
-      ? '<label class="check"><input type="checkbox" data-sc="act"' +
-        (l.act ? ' checked' : '') +
-        '> Actualizar precio: ' +
-        fEur.format(p.precio) +
-        ' → ' +
-        fEur.format(l.precio) +
-        '</label>'
+      ? scMarca('act', l.act, 'Actualizar precio: ' + fEur.format(p.precio) + ' → ' + fEur.format(l.precio))
       : '<span class="hint" style="color:var(--warn)">Precio distinto (' + fEur.format(p.precio) + ' en Precios → ' + fEur.format(l.precio) + '): ' + PEND_TXT + '.</span>') +
     (otro ? '<span class="hint" style="color:var(--warn)">Ojo: en Precios es de ' + esc(p.proveedor) + '.</span>' : '')
   );
+}
+function notaLinea0(l) {
+  const p = prod(l.pid);
+  if (p)
+    return (l.porParecido ? '<span class="hint">Enlazado por parecido con «' + esc(p.nombre) + '».</span>' + scBoton('sc-noes', 'No es este') : '') + precioHTML(l, p);
+  if (!l.nombre.trim()) return '<span class="hint">No está en Precios</span>';
+  const z = zonaEscaneo(),
+    q0 = callada(l, 'parecido') || (l.dijoNo && l.dijoNo.parecido) ? null : parecidoProv(l.nombre, escaneo.proveedor),
+    /* El que se está renombrando no se sugiere como «otro parecido» */
+    s = q0 && q0.id !== l.antes ? q0 : null,
+    usar = s ? scBoton('sc-usar', '¿Es «' + esc(s.nombre) + '»? Usar ese', ' data-id="' + esc(s.id) + '"') : '',
+    crear = puedeArea(z) ? 'crearlo en ' + ZONATXT[z] : 'pedir al encargado que lo cree',
+    ant = l.antes ? prod(l.antes) : null;
+  /* Se ha cambiado el nombre de una línea enlazada: renombrar el producto o crear otro */
+  if (ant && puedeArea(ant) && !callada(l, 'renombrar')) {
+    const n = 'scm-' + escaneo.lineas.indexOf(l),
+      op = (v, t) => '<label class="check"><input type="radio" name="' + n + '" data-sc="modo" value="' + v + '"' + (l.modo === v ? ' checked' : '') + '> ' + t + '</label>';
+    return (
+      op('renombrar', 'Cambiar el nombre de «' + esc(ant.nombre) + '» en Precios') +
+      op('nuevo', 'Es otro producto') +
+      (l.modo === 'renombrar' ? precioHTML(l, ant) : scMarca('nuevo', l.nuevo, 'No está en Precios: ' + crear)) +
+      usar
+    );
+  }
+  if (callada(l, 'nuevo') && !l.forzado) return scBoton('sc-crear', 'Añadir a Precios') + usar;
+  return scMarca('nuevo', l.nuevo, 'No está en Precios: ' + crear) + usar;
+}
+/* Lo que se propuso y no se aceptó en esta línea */
+function rechazos(l) {
+  const no = [],
+    d = l.dijoNo || {},
+    o = l.ofrecido || {},
+    p = prodDeLinea(l);
+  const s = !l.pid && !callada(l, 'parecido') ? parecidoProv(l.nombre, escaneo.proveedor) : null;
+  if (d.parecido || (s && s.id !== l.antes)) no.push('parecido');
+  if (!l.pid && o.nuevo && !l.nuevo && !(l.antes && l.modo === 'renombrar')) no.push('nuevo');
+  if (p && o.act && !l.act) no.push('act');
+  if (p && o.pasar && !l.pasar) no.push('pasar');
+  if (l.alt && !l.conv && !callada(l, 'conv')) no.push('conv');
+  if (l.antes && l.modo === 'nuevo' && prod(l.antes) && puedeArea(prod(l.antes))) no.push('renombrar');
+  return no;
 }
 function vEscaneo() {
   const e = escaneo;
@@ -162,7 +336,8 @@ function vEscaneo() {
       '<section class="card estado"><strong>Leyendo el albarán…</strong><span>' +
       e.n +
       (e.n === 1 ? ' archivo' : ' archivos') +
-      '. Tarda unos segundos.</span></section>'
+      (e.repaso ? '. Las cuentas no cuadraban: leyéndolo con más cuidado.' : '. Tarda unos segundos.') +
+      '</span></section>'
     );
   if (e.estado === 'error')
     return (
@@ -171,7 +346,7 @@ function vEscaneo() {
       '</span><div class="acciones"><button class="btn primary" type="button" data-act="escanear">Probar con otro archivo</button><button class="btn" type="button" data-act="sc-cancelar">Cancelar</button></div></section>'
     );
   return (
-    '<form id="form-scan" class="col" novalidate><section class="card"><h2>Revisa el albarán</h2><p class="hint">Comprueba lo que leyó la IA antes de guardar. Puedes corregir cualquier dato.</p>' +
+    '<form id="form-scan" class="col" novalidate><section class="card"><h2>Revisa el albarán</h2><p class="hint">Comprueba lo que leyó la IA antes de guardar. Puedes corregir cualquier dato: la app lo recordará la próxima vez.</p>' +
     '<div class="ficha"><div class="field"><label for="sc-prov">Proveedor</label><input id="sc-prov" data-scg="proveedor" type="text" list="dl-proveedores" autocomplete="off" value="' +
     esc(e.proveedor) +
     '"></div>' +
@@ -203,7 +378,7 @@ function vEscaneo() {
           k +
           '"><span class="hint">' +
           esc(l.desc) +
-          '</span><div class="sc-g"><div class="field"><label for="scn-' +
+          '</span><div class="sc-g' + (l.caja ? ' con-caja' : '') + '"><div class="field"><label for="scn-' +
           k +
           '">Producto</label><input id="scn-' +
           k +
@@ -212,23 +387,28 @@ function vEscaneo() {
           '"></div>' +
           '<div class="field"><label for="scc-' +
           k +
-          '">Cantidad</label><input class="num" id="scc-' +
+          '">' + (l.caja ? 'Cajas' : 'Cantidad') + '</label><input class="num" id="scc-' +
           k +
           '" data-sl="cantidad" type="text" inputmode="decimal" value="' +
-          esc(show(l.cantidad)) +
+          esc(show(l.caja ? l.caja.cajas : l.cantidad)) +
           '"></div>' +
           '<div class="field"><label for="scp-' +
           k +
           '">Precio</label><div class="precio"><input class="num" id="scp-' +
           k +
           '" data-sl="precio" type="text" inputmode="decimal" value="' +
-          esc(show(l.precio)) +
+          esc(show(l.caja ? l.caja.precio : l.precio)) +
           '"><select data-sl="unidad" aria-label="Unidad">' +
-          ['kg', 'l', 'ud']
-            .map((x) => '<option value="' + x + '"' + (x === l.unidad ? ' selected' : '') + '>' + UDP[x] + '</option>')
+          /* «Caja» se ofrece en barra */
+          (l.caja || zonaEscaneo() === 'barra' ? ['kg', 'l', 'ud', 'caja'] : ['kg', 'l', 'ud'])
+            .map((x) => '<option value="' + x + '"' + (x === (l.caja ? 'caja' : l.unidad) ? ' selected' : '') + '>' + (x === 'caja' ? '€/caja' : UDP[x]) + '</option>')
             .join('') +
           '</select></div></div>' +
-          '<button class="icon" type="button" data-act="sc-quitar" aria-label="Quitar línea">×</button></div><div class="sc-n" data-out="n">' +
+          '<button class="icon" type="button" data-act="sc-quitar" aria-label="Quitar línea">×</button></div>' +
+          (l.caja
+            ? '<div class="sc-caja">' + campoCaja('sccn-' + k, 'data-sl="cn"', 'Unidades por caja', l.caja.n, '24') + campoCaja('sccm-' + k, 'data-sl="cml"', 'ml por unidad', l.caja.ml, '330') + '</div>'
+            : '') +
+          '<div class="sc-n" data-out="n">' +
           notaLinea(l) +
           '</div></div>',
       )
@@ -250,17 +430,36 @@ async function guardarEscaneo() {
     $('sc-rec').focus();
     return;
   }
+  const sinN = e.lineas.findIndex((l) => l.caja && !(l.caja.n > 0));
+  if (sinN >= 0) {
+    toast('Escribe cuántas unidades trae la caja.');
+    if ($('sccn-' + sinN)) $('sccn-' + sinN).focus();
+    return;
+  }
   e.guardando = true;
   let act = 0,
     nue = 0,
-    pas = 0;
+    pas = 0,
+    ren = 0,
+    fuera = 0;
   const lineas = [],
     pend = [],
     pid0 = Date.now().toString(36),
     zona = zonaEscaneo();
-  let fuera = 0;
   e.lineas.forEach((l, k) => {
+    const no = rechazos(l);
     let p = prod(l.pid);
+    /* Renombrar el producto desde el albarán */
+    if (!p && l.antes && l.modo === 'renombrar' && l.nombre.trim()) {
+      const a = prod(l.antes);
+      if (a && puedeArea(a) && !prodPorNombre(l.nombre)) {
+        a.nombre = l.nombre.trim();
+        guardar('productos', a, true);
+        sucio();
+        p = a;
+        ren++;
+      }
+    }
     if (!p && l.nuevo && l.nombre.trim()) {
       /* Si ya hay uno con ese nombre (por ejemplo, repetido en este albarán), la línea se enlaza a él */
       p = prodPorNombre(l.nombre);
@@ -270,8 +469,9 @@ async function guardarEscaneo() {
       } else if (!p) pend.push({ id: pid0 + k, tipo: 'nuevo', k: lineas.length, nombre: l.nombre.trim(), unidad: l.unidad, precio: l.precio, area: zona });
     } else if (p && !puedeArea(p)) {
       /* Cocina sube el albarán tal cual; lo que cambia Precios lo aprueba el encargado */
-      if (p.unidad !== l.unidad && l.precio > 0) pend.push({ id: pid0 + k, tipo: 'formato', k: lineas.length, pid: p.id, nombre: p.nombre, unidad: l.unidad, precio: l.precio, de: p.unidad });
-      else if (l.precio > 0 && Math.abs(p.precio - l.precio) >= 0.005) pend.push({ id: pid0 + k, tipo: 'precio', k: lineas.length, pid: p.id, nombre: p.nombre, unidad: l.unidad, precio: l.precio, de: p.precio });
+      if (p.unidad !== l.unidad) {
+        if (l.precio > 0 && !callada(l, 'pasar')) pend.push({ id: pid0 + k, tipo: 'formato', k: lineas.length, pid: p.id, nombre: p.nombre, unidad: l.unidad, precio: l.precio, de: p.unidad });
+      } else if (l.precio > 0 && Math.abs(p.precio - l.precio) >= 0.005 && !callada(l, 'act')) pend.push({ id: pid0 + k, tipo: 'precio', k: lineas.length, pid: p.id, nombre: p.nombre, unidad: l.unidad, precio: l.precio, de: p.precio });
     } else if (p) {
       if (l.pasar && p.unidad === 'ud' && l.conv && l.unidad !== 'ud') {
         convertirProducto(p, l.unidad, cvCalculo(p.precio, 'ud', l.unidad, l.conv.c));
@@ -279,6 +479,11 @@ async function guardarEscaneo() {
       }
       if (l.act && p.unidad === l.unidad && cambiarPrecio(p, l.precio)) act++;
     } else fuera++;
+    /* El producto recuerda de cuántas unidades es su caja */
+    if (p && l.caja && l.caja.n > 1 && puedeArea(p) && (!p.caja || p.caja.n !== l.caja.n || p.caja.ml !== l.caja.ml)) {
+      p.caja = { n: l.caja.n, ml: l.caja.ml };
+      guardar('productos', p, true);
+    }
     lineas.push({
       nombre: p ? p.nombre : l.nombre,
       productoId: p ? p.id : '',
@@ -287,6 +492,9 @@ async function guardarEscaneo() {
       precio: l.precio,
       desc: l.desc,
       conv: l.conv,
+      caja: l.caja,
+      sinCaja: l.sinCaja,
+      no: no,
     });
   });
   const c = nCompra({
@@ -332,6 +540,7 @@ async function guardarEscaneo() {
     'Albarán guardado en ' + ZONATXT[zona] +
       (act ? ' · ' + act + (act === 1 ? ' precio actualizado' : ' precios actualizados') : '') +
       (nue ? ' · ' + nue + (nue === 1 ? ' producto nuevo' : ' productos nuevos') : '') +
+      (ren ? ' · ' + ren + (ren === 1 ? ' nombre cambiado' : ' nombres cambiados') : '') +
       (pas ? ' · ' + pas + (pas === 1 ? ' producto pasado a kg/L' : ' productos pasados a kg/L') : '') +
       (fuera ? ' · ' + fuera + (fuera === 1 ? ' línea se guardó sin entrar en Precios' : ' líneas se guardaron sin entrar en Precios') : '') +
       (pend.length ? ' · ' + pend.length + (pend.length === 1 ? ' cambio queda pendiente' : ' cambios quedan pendientes') + ' de aprobar' : ''),

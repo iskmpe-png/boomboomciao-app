@@ -278,7 +278,7 @@ V.addEventListener('click', (e) => {
       guardar('etiquetas', d.e, true);
       toast('Etiqueta guardada.');
     } else {
-      const n = nEtiqueta(Object.assign({ id: nuevoId('etiquetas'), area: areaNueva() }, campos));
+      const n = nEtiqueta(Object.assign({ id: nuevoId('etiquetas'), area: areaProdNueva() }, campos));
       S.etiquetas.push(n);
       guardar('etiquetas', n, true);
       /* Si viene de una ficha y es encargado, los días de vida también se guardan en la ficha */
@@ -311,7 +311,7 @@ V.addEventListener('submit', (e) => {
     }
     if (!puede(1)) return;
     const f = t.items.length && t.items.every((i) => i.f === t.items[0].f) ? t.items[0].f : 'std';
-    const l = nEtiqueta({ id: nuevoId('etiquetas'), area: areaNueva(), tipo: 'lista', nombre: nom, items: itemsLista(t), formato: f });
+    const l = nEtiqueta({ id: nuevoId('etiquetas'), area: areaProdNueva(), tipo: 'lista', nombre: nom, items: itemsLista(t), formato: f });
     S.etiquetas.push(l);
     guardar('etiquetas', l, true);
     t.lista = l.id;

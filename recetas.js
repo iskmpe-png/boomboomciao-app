@@ -31,7 +31,10 @@ function enlacesReceta() {
   $('r-texto').value = t;
 }
 function vRecetas() {
-  if (!plato(recetaId)) recetaId = plato() ? platoId : S.platos[0] ? ordenados(S.platos)[0].id : null;
+  if (!plato(recetaId) || !enArea(plato(recetaId))) {
+    const l = ordenados(S.platos.filter(enArea));
+    recetaId = plato() && enArea(plato()) ? platoId : l[0] ? l[0].id : null;
+  }
   const p = plato(recetaId);
   if (!p) {
     $('vista').innerHTML = vacio(

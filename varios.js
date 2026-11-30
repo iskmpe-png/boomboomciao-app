@@ -3,7 +3,7 @@ const mx = { sel: new Set(), tipo: 'esc', f: '', g: '', ocupado: false, vuelve: 
 const MXT = { esc: 'Escandallos', rec: 'Recetas', dos: 'Los dos' };
 function mxLista() {
   const f = norm(mx.f),
-    l = ordenados(S.platos).filter((p) => (!mx.g || grupoDe(p) === mx.g) && (!f || norm(p.nombre).indexOf(f) >= 0));
+    l = ordenados(S.platos.filter(enArea)).filter((p) => (!mx.g || grupoDe(p) === mx.g) && (!f || norm(p.nombre).indexOf(f) >= 0));
   return l.filter((p) => !p.base).concat(l.filter((p) => p.base));
 }
 function abrirMulti() {

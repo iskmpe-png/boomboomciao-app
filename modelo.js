@@ -122,6 +122,8 @@ const nProd = (p) => ({
   /* Grupo para comparar que asigna la IA (producto + variedad + presentación) y el nombre que tenía entonces */
   ...(p.clave ? { clave: String(p.clave).slice(0, 60), claveDe: String(p.claveDe || '') } : {}),
   area: p.area === 'barra' || p.area === 'sala' ? p.area : '',
+  /* Se compra por cajas: unidades que trae y mililitros de cada una */
+  ...(p.caja ? { caja: { n: Number(p.caja.n) || 0, ml: Number(p.caja.ml) || 0 } } : {}),
   /* Uso general de la cocina (aceite de freidora, gas del soplete…): no va en ningún escandallo */
   general: !!p.general,
   anterior: Number(p.anterior) || 0,
@@ -155,6 +157,7 @@ const nMerma = (m) => ({
   motivo: String(m.motivo || 'Otro'),
   creado: String(m.creado || ''),
   por: String(m.por || ''),
+  area: m.area === 'cocina' || m.area === 'barra' || m.area === 'sala' ? m.area : '',
 });
 const mapa = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const nCompra = (c) => ({
@@ -189,6 +192,11 @@ const nCompra = (c) => ({
     precio: Number(l.precio) || 0,
     /* Lo que ponía el albarán y cómo se pasó a kg/L (10 ud × 250 ml a 5 €): para revisarlo después */
     ...(l.desc ? { desc: String(l.desc).slice(0, 160) } : {}),
+    /* Propuestas de Precios que se rechazaron en esta línea: a la segunda no se vuelven a hacer */
+    ...(Array.isArray(l.no) && l.no.length ? { no: l.no.map(String).slice(0, 8) } : {}),
+    ...(l.caja && Number(l.caja.n) > 0 ? { caja: { cajas: Number(l.caja.cajas) || 0, n: Number(l.caja.n), ml: Number(l.caja.ml) || 0, precio: Number(l.caja.precio) || 0 } } : {}),
+    /* Se quitó a mano lo de «por cajas»: no se vuelve a poner solo */
+    ...(l.sinCaja ? { sinCaja: true } : {}),
     ...(l.conv && Number(l.conv.c) > 0 ? { conv: { n: Number(l.conv.n) || 0, c: Number(l.conv.c), u: l.conv.u === 'l' ? 'l' : 'kg', pud: Number(l.conv.pud) || 0 } } : {}),
   })),
   /* Cambios que pidió cocina al subir el albarán y que el encargado tiene que aprobar:
@@ -223,6 +231,7 @@ const nAppcc = (a) => ({
     .filter((f) => f && typeof f.ruta === 'string')
     .map((f) => ({ ruta: f.ruta, tam: Number(f.tam) || 0, subido: String(f.subido || ''), ...(f.pendiente ? { pendiente: true } : {}) })),
   fotosBorradas: Number(a.fotosBorradas) || 0,
+  area: a.area === 'cocina' || a.area === 'barra' || a.area === 'sala' ? a.area : '',
 });
 const nVenta = (v) => ({
   id: v.id,
@@ -288,7 +297,7 @@ const nTarea = (t) => ({
   fecha: /^\d{4}-\d{2}-\d{2}$/.test(t.fecha || '') ? t.fecha : hoy(),
   texto: String(t.texto || '').slice(0, 120),
   cant: String(t.cant || '').slice(0, 40),
-  area: t.area === 'barra' ? 'barra' : '',
+  area: t.area === 'barra' || t.area === 'sala' ? t.area : '',
   orden: Number(t.orden) || 0,
   hecha: !!t.hecha,
   hechaCant: String(t.hechaCant || '').slice(0, 40),
@@ -315,7 +324,7 @@ const edEt = (e) => {
 };
 const nEtiqueta = (e) => {
   const tipo = e.tipo === 'lista' || e.tipo === 'formato' ? e.tipo : '',
-    x = { id: e.id, tipo: tipo, nombre: String(e.nombre || '').slice(0, 80), area: e.area === 'barra' ? 'barra' : '' };
+    x = { id: e.id, tipo: tipo, nombre: String(e.nombre || '').slice(0, 80), area: e.area === 'barra' || e.area === 'sala' ? e.area : '' };
   if (tipo === 'lista') {
     x.items = (Array.isArray(e.items) ? e.items : [])
       .filter((i) => i && i.ref)

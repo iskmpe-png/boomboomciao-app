@@ -100,8 +100,8 @@ function albaranesHTML() {
 }
 /* Fotos de limpieza de hoy: las ve todo el equipo */
 function limpiezaTablonHTML() {
-  const hay = S.appcc.some((a) => a.tipo === 'limpieza' && a.fotos.some(fotoViva));
-  return hay || filasHoy().some((f) => /limpi/.test(norm(f.tarea))) ? limpiezaHoyHTML() + galeriaHTML() : '';
+  const hay = S.appcc.some((a) => a.tipo === 'limpieza' && verZona(zonaDeAppcc(a)) && a.fotos.some(fotoViva));
+  return hay || filasZona().some((f) => /limpi/.test(norm(f.tarea))) ? limpiezaHoyHTML() + galeriaHTML() : '';
 }
 /* El dueño ve arriba quién espera aprobación */
 function solicitudesHTML() {

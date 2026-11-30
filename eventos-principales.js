@@ -111,7 +111,18 @@ V.addEventListener('submit', (e) => {
       msg.textContent = 'Ya existe un producto con ese nombre. Búscalo y cambia su precio.';
       return;
     }
-    crearProd(n, $('np-proveedor').value, parse($('np-precio').value), $('np-unidad').value);
+    if ($('np-unidad').value === 'caja') {
+      /* Por cajas: se guarda el precio por unidad (precio de la caja ÷ unidades) */
+      const un = numCaja(parse($('np-cn').value));
+      if (!(un > 1)) {
+        msg.textContent = 'Escribe cuántas unidades trae la caja.';
+        $('np-cn').focus();
+        return;
+      }
+      const p = crearProd(n, $('np-proveedor').value, r3(parse($('np-precio').value) / un), 'ud');
+      p.caja = { n: un, ml: parse($('np-cml').value) };
+      guardar('productos', p, true);
+    } else crearProd(n, $('np-proveedor').value, parse($('np-precio').value), $('np-unidad').value);
     pintarListas();
     $('np-nombre').value = '';
     $('np-precio').value = '';
@@ -363,7 +374,7 @@ V.addEventListener('click', (e) => {
     }
     msgDictado('inv-dictado', r);
   } else if (a === 'sumar-merma') {
-    const r = leerDictado($('me-dictado').value),
+    const r = leerDictado($('me-dictado').value, area ? new Map(S.productos.filter(enZona).map((p) => [norm(p.nombre), p])) : undefined),
       f = $('me-fecha').value || hoy();
     r.ok.forEach((x) =>
       addMerma({

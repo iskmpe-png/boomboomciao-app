@@ -29,7 +29,7 @@ function finEdicion() {
 function alertas() {
   const t0 = Date.now() - 90 * 864e5;
   return S.productos
-    .filter((p) => p.anterior > 0 && p.precio !== p.anterior && p.actualizado && new Date(p.actualizado).getTime() > t0)
+    .filter((p) => enZona(p) && p.anterior > 0 && p.precio !== p.anterior && p.actualizado && new Date(p.actualizado).getTime() > t0)
     .sort((a, z) => z.actualizado.localeCompare(a.actualizado));
 }
 function spark(p) {
@@ -89,13 +89,18 @@ function filaProd(p) {
       '<div class="field"><label for="ep-p">Proveedor</label><input id="ep-p" data-c="proveedor" type="text" list="dl-proveedores" autocomplete="off" value="' +
       esc(p.proveedor) +
       '"></div>' +
-      '<div class="field"><label for="ep-e">Precio</label><div class="precio"><input class="num" id="ep-e" data-c="precio" type="text" inputmode="decimal" value="' +
-      esc(show(p.precio)) +
+      '<div class="field"><label for="ep-e">' + (p.caja ? 'Precio de la caja' : 'Precio') + '</label><div class="precio"><input class="num" id="ep-e" data-c="precio" type="text" inputmode="decimal" value="' +
+      esc(show(p.caja && porCaja(p) > 0 ? Math.round(precioCaja(p) * 100) / 100 : p.caja ? 0 : p.precio)) +
       '"><select data-c="unidad" aria-label="Unidad">' +
-      ['kg', 'l', 'ud']
-        .map((x) => '<option value="' + x + '"' + (x === p.unidad ? ' selected' : '') + '>' + UDP[x] + '</option>')
+      (p.caja || areaDe(p) === 'barra' ? ['kg', 'l', 'ud', 'caja'] : ['kg', 'l', 'ud'])
+        .map((x) => '<option value="' + x + '"' + (x === (p.caja ? 'caja' : p.unidad) ? ' selected' : '') + '>' + (x === 'caja' ? '€/caja' : UDP[x]) + '</option>')
         .join('') +
       '</select></div></div>' +
+      (p.caja
+        ? campoCaja('ep-cn', 'data-c="cajaN"', 'Unidades por caja', p.caja.n, '24') +
+          campoCaja('ep-cm', 'data-c="cajaMl"', 'ml por unidad', p.caja.ml, '330') +
+          '<div class="wide" id="ep-caja">' + (cajaProdHTML(p) || '<span class="hint">Escribe cuántas unidades trae la caja y su precio.</span>') + '</div>'
+        : '') +
       '<div class="field"><label for="ep-m">Stock mínimo (' +
       UDI[p.unidad] +
       ')</label><input class="num" id="ep-m" data-c="minimo" type="text" inputmode="decimal" placeholder="0" value="' +
@@ -135,7 +140,7 @@ function filaProd(p) {
     esc(p.nombre) +
     '</b><span>' +
     esc(metaProd(p)) +
-    '</span>' + enlaceHTML(p) + '</span><span class="d"><b>' +
+    '</span>' + cajaProdHTML(p) + enlaceHTML(p) + '</span><span class="d"><b>' +
     fEur.format(p.precio) +
     '</b><span class="hint">' +
     UDP[p.unidad].slice(1) +

@@ -2,10 +2,12 @@
 const valM = (m) => m.cantidad * m.precio;
 const mermasMes = () =>
   S.mermas
-    .filter((m) => m.fecha.slice(0, 7) === mesM)
+    .filter((m) => m.fecha.slice(0, 7) === mesM && verZona(zonaDeMerma(m)))
     .sort((a, z) => z.fecha.localeCompare(a.fecha) || z.creado.localeCompare(a.creado));
 function addMerma(o) {
   const m = nMerma(Object.assign({ id: nuevoId('mermas'), creado: new Date().toISOString(), por: miId || '' }, o));
+  /* En una zona, la merma es de esa zona; en «Todo», la del producto o plato */
+  if (!m.area) m.area = area || zonaDeMerma(m);
   S.mermas.push(m);
   guardar('mermas', m, true);
   return m;

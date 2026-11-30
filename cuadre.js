@@ -154,7 +154,7 @@ function pintaScExtra() {
 }
 /* En Pedidos: los últimos pedidos enviados y si ya llegó su albarán */
 function enviadosHTML() {
-  const l = S.pedidos.slice().sort((a, z) => z.fecha.localeCompare(a.fecha) || z.enviado.localeCompare(a.enviado)).slice(0, 8);
+  const l = S.pedidos.filter((p) => verZona(zonaDePedido(p))).sort((a, z) => z.fecha.localeCompare(a.fecha) || z.enviado.localeCompare(a.enviado)).slice(0, 8);
   if (!l.length) return '';
   return (
     '<section class="card"><h3>Pedidos enviados</h3><div class="rows">' +

@@ -68,14 +68,14 @@ function informeNuevo() {
     if (!e)
       return {
         titulo: 'Menús',
-        sub: S.eventos.length + ' menús',
+        sub: S.eventos.filter(verMenu).length + ' menús',
         cols: [
           { t: 'Menú', w: 3 },
           { t: 'Personas', w: 1, r: 1 },
           { t: 'Coste por persona', w: 1.6, r: 1 },
           { t: 'Precio', w: 1.2, r: 1 },
         ],
-        filas: ordenados(S.eventos).map((x) => [
+        filas: ordenados(S.eventos.filter(verMenu)).map((x) => [
           T(x.nombre),
           N(x.pax, 0),
           E(costeEv(x)),

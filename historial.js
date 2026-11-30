@@ -152,6 +152,18 @@ function cargarHist() {
       },
     );
 }
+/* La zona de un cambio del historial; vacío si es de todo el local (ajustes, ventas, manual…) */
+function zonaDeCambio(h) {
+  const d = h.despues || h.antes || {};
+  if (h.col === 'productos' || h.col === 'platos' || h.col === 'tareas' || h.col === 'etiquetas') return areaDe(d);
+  if (h.col === 'inventarios') return d.area || 'cocina';
+  if (h.col === 'compras') return zonaDeCompra(nCompra(Object.assign({ id: h.doc_id }, d)));
+  if (h.col === 'mermas') return zonaDeMerma(nMerma(Object.assign({ id: h.doc_id }, d)));
+  if (h.col === 'appcc') return zonaDeAppcc(d);
+  if (h.col === 'pedidos') return zonaDePedido(nPedido(Object.assign({ id: h.doc_id }, d)));
+  if (h.col === 'turnos') return /^barra-/.test(h.doc_id) ? 'barra' : /^sala-/.test(h.doc_id) ? 'sala' : 'cocina';
+  return '';
+}
 function vHistorial() {
   if (!sb || nivel !== 'admin') {
     $('vista').innerHTML = vacio(
@@ -172,7 +184,7 @@ function vHistorial() {
     qs[h.nombre || 'Sin nombre'] = 1;
     cs[h.col] = 1;
   });
-  const l = hist.filter((h) => (!hQ || (h.nombre || 'Sin nombre') === hQ) && (!hC || h.col === hC)),
+  const l = hist.filter((h) => (!hQ || (h.nombre || 'Sin nombre') === hQ) && (!hC || h.col === hC) && (!area || !zonaDeCambio(h) || zonaDeCambio(h) === area)),
     fh = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   $('vista').innerHTML =
     '<div class="bar" data-libre><div class="field"><label for="h-q">Persona</label><select id="h-q"><option value="">Todas</option>' +

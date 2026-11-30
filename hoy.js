@@ -25,7 +25,7 @@ function accionArea() {
   return SUBS.fichar && (esMaestro() || puede(2)) ? { t: 'Ver las jornadas del equipo', h: 'fichar-jornadas' } : { t: 'Imprimir etiqueta', h: 'cocina-etiquetas' };
 }
 function hoyHTML() {
-  const nAp = S.appcc.filter((a) => a.fecha === hoy()).length,
+  const nAp = S.appcc.filter((a) => a.fecha === hoy() && verZona(zonaDeAppcc(a))).length,
     pend = tareasDe(hoy()).filter((t) => !t.hecha).length,
     ac = accionArea();
   return (

@@ -243,7 +243,7 @@ function puentesHTML() {
   );
 }
 function opcionesEt(sel) {
-  const guard = ordenados(S.etiquetas.filter((e) => !e.tipo && enArea(e)));
+  const guard = ordenados(S.etiquetas.filter((e) => !e.tipo && enZona(e)));
   return (
     '<option value="nueva"' + (sel === 'nueva' ? ' selected' : '') + '>＋ Etiqueta nueva</option>' +
     (sel && sel.indexOf('pr:') === 0 && prod(sel.slice(3)) ? '<optgroup label="Producto"><option value="' + esc(sel) + '" selected>' + esc(prod(sel.slice(3)).nombre) + '</option></optgroup>' : '') +
@@ -259,9 +259,9 @@ function sugerenciasEt(q) {
   q = norm(q || '').trim();
   if (!q) return [];
   const todo = []
-    .concat(S.etiquetas.filter((e) => !e.tipo && enArea(e)).map((e) => ({ ref: 'e:' + e.id, n: e.nombre, t: 'Etiqueta guardada' })))
+    .concat(S.etiquetas.filter((e) => !e.tipo && enZona(e)).map((e) => ({ ref: 'e:' + e.id, n: e.nombre, t: 'Etiqueta guardada' })))
     .concat(S.platos.filter((p) => enArea(p)).map((p) => ({ ref: p.id, n: p.nombre, t: p.base ? 'Elaboración' : 'Plato' })))
-    .concat(S.productos.filter((p) => enArea(p)).map((p) => ({ ref: 'pr:' + p.id, n: p.nombre, t: 'Producto' })));
+    .concat(S.productos.filter((p) => enZona(p)).map((p) => ({ ref: 'pr:' + p.id, n: p.nombre, t: 'Producto' })));
   const empieza = [],
     palabra = [],
     contiene = [];
@@ -301,7 +301,7 @@ function tandaEt() {
   return et.tanda;
 }
 const guardaTanda = () => mem('bbc.tanda', JSON.stringify(tandaEt()));
-const listasEt = () => ordenados(S.etiquetas.filter((e) => e.tipo === 'lista' && enArea(e)));
+const listasEt = () => ordenados(S.etiquetas.filter((e) => e.tipo === 'lista' && enZona(e)));
 const listaDe = (id) => S.etiquetas.find((e) => e.tipo === 'lista' && e.id === id);
 const totalTanda = () => tandaEt().items.reduce((a, i) => a + (datosDe(i.ref, i.ed, 1) ? i.n : 0), 0);
 function aTanda(ref, ed, n, f) {
@@ -423,7 +423,7 @@ function pintarFmt() {
 
 function vEtiquetas() {
   if (!et.id || (et.id !== 'nueva' && !origenEt())) {
-    const b = ordenados(S.platos.filter((p) => p.base))[0] || ordenados(S.platos)[0];
+    const b = ordenados(S.platos.filter((p) => p.base && enArea(p)))[0] || ordenados(S.platos.filter(enArea))[0];
     et.id = b ? b.id : 'nueva';
     et.ed = {};
   }

@@ -21,7 +21,7 @@ function avisosPedido(ahora) {
   ahora = ahora || new Date();
   const falta = porPedir();
   return S.proveedores
-    .filter((p) => p.diasPedido.length)
+    .filter((p) => p.diasPedido.length && verProveedor(p.nombre))
     .map((p) => {
       const corte = proximoCorte(p, ahora),
         items = falta.filter((x) => norm(x.p.proveedor) === norm(p.nombre)),

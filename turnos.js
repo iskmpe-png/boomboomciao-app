@@ -39,6 +39,8 @@ function semanaEditable(lun, a) {
 }
 /* Las filas de hoy de las dos áreas (para «Hoy te toca» y APPCC) */
 const filasHoy = () => ['cocina', 'barra', 'sala'].reduce((l, a) => l.concat((semanaDe(lunesDe(hoy()), a).doc || { filas: [] }).filas), []);
+/* Las del horario de la zona elegida arriba */
+const filasZona = () => (area ? (semanaDe(lunesDe(hoy()), area).doc || { filas: [] }).filas : filasHoy());
 const idFila = () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 /* ---- Quién es quién: lo escrito en el horario contra los nombres del equipo ---- */
 const nrmP = (s) => norm(String(s || '').replace(/\(.*?\)/g, ' '));

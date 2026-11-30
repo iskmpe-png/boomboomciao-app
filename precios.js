@@ -77,7 +77,8 @@ function vPrecios() {
       ? '<form id="form-prod" class="editor" style="margin:0" novalidate>' +
         '<div class="field"><label for="np-nombre">Producto</label><input id="np-nombre" type="text" autocomplete="off" placeholder="Ej. Fior di latte"></div>' +
         '<div class="field"><label for="np-proveedor">Proveedor</label><input id="np-proveedor" type="text" list="dl-proveedores" autocomplete="off" placeholder="Ej. Makro"></div>' +
-        '<div class="field"><label for="np-precio">Precio</label><div class="precio"><input class="num" id="np-precio" type="text" inputmode="decimal" placeholder="0,00"><select id="np-unidad" aria-label="Unidad"><option value="kg">€/kg</option><option value="l">€/L</option><option value="ud">€/ud</option></select></div></div>' +
+        '<div class="field"><label for="np-precio">Precio</label><div class="precio"><input class="num" id="np-precio" type="text" inputmode="decimal" placeholder="0,00"><select id="np-unidad" aria-label="Unidad"><option value="kg">€/kg</option><option value="l">€/L</option><option value="ud">€/ud</option>' + (area === 'barra' ? '<option value="caja">€/caja</option>' : '') + '</select></div></div>' +
+        (area === 'barra' ? '<div class="sc-caja wide" id="np-caja" hidden>' + campoCaja('np-cn', '', 'Unidades por caja', 0, '24') + campoCaja('np-cml', '', 'ml por unidad', 0, '330') + '</div>' : '') +
         '<button class="btn primary" type="submit">Guardar</button><span class="hint wide" id="np-msg" aria-live="polite"></span></form>'
       : '') +
     sinEnlaceHTML() +
@@ -107,6 +108,7 @@ function inputPrecios(e) {
   if (!f || !c) return;
   const p = prod(f.dataset.id);
   if (!p) return;
+  if (inputCaja(p, c, t)) return;
   if (c === 'precio') {
     p.precio = parse(t.value);
     p.actualizado = new Date().toISOString();

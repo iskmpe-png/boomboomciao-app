@@ -203,6 +203,7 @@ function nuevoSubmit(f) {
       nota: $('ap-nota').value.trim(),
       quien: quien,
       por: miId || '',
+      area: zonaNueva(),
     });
     /* Primero las fotos: el registro solo se envía si al menos una ha quedado guardada.
        El botón se bloquea mientras tanto para que nadie lo mande dos veces */

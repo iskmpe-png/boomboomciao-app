@@ -121,9 +121,9 @@ const queda = (f) => {
 /* Lo que toca limpiar hoy según el horario de turnos, y si ya se hizo */
 function limpiezaHoyHTML() {
   const d = String(new Date().getDay());
-  const filas = filasHoy().filter((f) => /limpi/.test(norm(f.tarea)) && (f.am[d] || f.pm[d]));
+  const filas = filasZona().filter((f) => /limpi/.test(norm(f.tarea)) && (f.am[d] || f.pm[d]));
   if (!filas.length) return '';
-  const hechos = S.appcc.filter((a) => a.tipo === 'limpieza' && a.fecha === hoy());
+  const hechos = S.appcc.filter((a) => a.tipo === 'limpieza' && a.fecha === hoy() && verZona(zonaDeAppcc(a)));
   const hecho = (txt) =>
     hechos.filter((a) => partesP(txt).some((p) => partesP(a.quien).indexOf(p) >= 0 || (quienEs(p).length === 1 && quienEs(p)[0].user_id === a.por)));
   return (
@@ -154,7 +154,7 @@ function galeriaHTML() {
 function pintaGaleria() {
   const el = $('lf-gal');
   if (!el) return;
-  const regs = S.appcc.filter((a) => a.tipo === apTipo && a.fotos.some(fotoViva)).sort((a, z) => (z.fecha + z.hora).localeCompare(a.fecha + a.hora)),
+  const regs = S.appcc.filter((a) => a.tipo === apTipo && verZona(zonaDeAppcc(a)) && a.fotos.some(fotoViva)).sort((a, z) => (z.fecha + z.hora).localeCompare(a.fecha + a.hora)),
     porQuien = {};
   regs.forEach((a) => {
     const k = a.quien || nombre(a.por) || 'Sin nombre';

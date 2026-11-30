@@ -4,7 +4,21 @@ function nuevoInput2(e) {
   if (t.dataset.scg && escaneo) {
     escaneo[t.dataset.scg] = t.dataset.scg === 'importe' ? parse(t.value) : t.value;
     if (t.dataset.scg === 'proveedor' && !escaneo.area && $('sc-zona')) $('sc-zona').value = zonaCompra(escaneo.proveedor);
-    if (t.dataset.scg === 'proveedor' || t.dataset.scg === 'area')
+    /* Con otro proveedor cambia lo aprendido de cada línea */
+    if (t.dataset.scg === 'proveedor') {
+      const memo = memoriaAlbaranes();
+      escaneo.lineas.forEach((l) => {
+        const m = memo.get(claveLinea(escaneo.proveedor, l.desc));
+        l.vetos = m ? m.no : {};
+        proponer(l, escaneo.proveedor);
+      });
+    }
+    /* Al cambiar de zona cambian las unidades que se ofrecen */
+    if (t.dataset.scg === 'area') {
+      vCompras();
+      return true;
+    }
+    if (t.dataset.scg === 'proveedor')
       escaneo.lineas.forEach((l, k) => {
         const n = q($('vista'), '.sc-l[data-k="' + k + '"] [data-out="n"]');
         if (n) n.innerHTML = notaLinea(l);
@@ -20,12 +34,36 @@ function nuevoInput2(e) {
     if (c === 'nombre') {
       l.nombre = t.value;
       enlazarLinea(l, prodPorNombre(t.value));
+    } else if (c === 'unidad' && (t.value === 'caja' || l.caja)) {
+      /* Pasar a «por cajas» o dejar de ir por cajas cambia los campos de la línea */
+      if (t.value === 'caja') {
+        const o = l.conv && l.orig ? l.orig : l,
+          g = cajaDe(l.desc) || (prodDeLinea(l) || {}).caja || {};
+        l.caja = { cajas: o.cantidad, n: g.n || 0, ml: g.ml || 0, precio: o.precio };
+        delete l.sinCaja;
+      } else {
+        l.cantidad = l.caja.cajas;
+        l.precio = l.caja.precio;
+        delete l.caja;
+        l.sinCaja = true;
+        l.unidad = uni(t.value);
+        l.orig = { cantidad: l.cantidad, unidad: l.unidad, precio: l.precio };
+      }
+      delete l.conv;
+      l.alt = null;
+      proponer(l, escaneo.proveedor, true);
+      vCompras();
+      return true;
     } else {
-      if (c === 'unidad') l.unidad = uni(t.value);
+      if (l.caja && (c === 'cantidad' || c === 'precio')) l.caja[c === 'cantidad' ? 'cajas' : 'precio'] = parse(t.value);
+      else if (c === 'cn') l.caja.n = numCaja(parse(t.value));
+      else if (c === 'cml') l.caja.ml = parse(t.value);
+      else if (c === 'unidad') l.unidad = uni(t.value);
       else l[c] = parse(t.value);
       /* Corregido a mano: la cuenta de la IA ya no vale */
       delete l.conv;
-      l.pasar = false;
+      l.alt = null;
+      proponer(l, escaneo.proveedor, true);
     }
     q(f, '[data-out="n"]').innerHTML = notaLinea(l);
     pintaScExtra();
@@ -33,9 +71,17 @@ function nuevoInput2(e) {
   }
   if (t.dataset.sc && escaneo) {
     const l = escaneo.lineas[+t.closest('.sc-l').dataset.k];
-    if (l) l[t.dataset.sc] = t.checked;
-    /* Si se desmarca, no se vuelve a marcar solo al corregir el nombre */
-    if (l && t.dataset.sc === 'nuevo') l.noCrear = !t.checked;
+    if (!l) return true;
+    if (t.dataset.sc === 'modo') {
+      l.modo = t.value;
+      proponer(l, escaneo.proveedor, true);
+      const f = t.closest('.sc-l');
+      q(f, '[data-out="n"]').innerHTML = notaLinea(l);
+      return true;
+    }
+    l[t.dataset.sc] = t.checked;
+    /* Si se desmarca, no se vuelve a marcar solo al corregir otro dato */
+    (l.dijoNo || (l.dijoNo = {}))[t.dataset.sc] = !t.checked;
     return true;
   }
   if (t.dataset.vig && ventasImp) {
@@ -119,6 +165,38 @@ function nuevoClick2(b, a) {
   }
   if (a === 'sc-cancelar') {
     escaneo = null;
+    vCompras();
+    return true;
+  }
+  if (a === 'sc-conv' || a === 'sc-noes' || a === 'sc-crear') {
+    const f = b.closest('.sc-l'),
+      l = escaneo && escaneo.lineas[+f.dataset.k];
+    if (!l) return true;
+    if (a === 'sc-conv') {
+      /* Cambiar entre la unidad del albarán y kg/L */
+      if (l.conv) {
+        l.alt = { cantidad: l.cantidad, unidad: l.unidad, precio: l.precio, conv: l.conv };
+        delete l.conv;
+        Object.assign(l, l.orig);
+      } else if (l.alt) Object.assign(l, l.alt);
+      l.dijoNo = Object.assign(l.dijoNo || {}, { act: false, pasar: false });
+    } else if (a === 'sc-noes') {
+      l.dijoNo = Object.assign(l.dijoNo || {}, { parecido: true });
+      l.pid = l.antes = l.modo = '';
+      l.porParecido = false;
+      l.ofrecido = {};
+      l.nombre = l.desc;
+      /* La conversión a kg/L venía de ese producto: vuelve la unidad del albarán */
+      if (l.conv) {
+        l.alt = { cantidad: l.cantidad, unidad: l.unidad, precio: l.precio, conv: l.conv };
+        delete l.conv;
+        Object.assign(l, l.orig);
+      }
+    } else {
+      l.forzado = true;
+      l.dijoNo = Object.assign(l.dijoNo || {}, { nuevo: false });
+    }
+    proponer(l, escaneo.proveedor, a !== 'sc-conv');
     vCompras();
     return true;
   }

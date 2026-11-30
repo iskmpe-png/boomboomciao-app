@@ -17,13 +17,13 @@ const horaDe = (iso) => {
 const fechaTd = () => (tdDia === 'manana' ? mananaDe(hoy()) : hoy());
 const tareasDe = (f) =>
   S.tareas
-    .filter((t) => t.fecha === f && enArea(t))
+    .filter((t) => t.fecha === f && enZona(t))
     .sort((a, z) => (a.hecha === z.hecha ? a.orden - z.orden || a.texto.localeCompare(z.texto, 'es') : a.hecha ? 1 : -1));
 /* Lo que se quedó sin hacer en días anteriores (hasta una semana): se ofrece pasarlo a hoy */
 const atrasadas = () => {
   const h = hoy(),
     t0 = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
-  return S.tareas.filter((t) => !t.hecha && t.fecha < h && t.fecha >= t0 && enArea(t));
+  return S.tareas.filter((t) => !t.hecha && t.fecha < h && t.fecha >= t0 && enZona(t));
 };
 function tareaHTML(t) {
   const ab = tdAbierta === t.id,
@@ -156,7 +156,7 @@ V.addEventListener('submit', (e) => {
       yo = miNombre();
     ls.forEach((l, k) => {
       const x = partirTarea(l),
-        t = nTarea({ id: nuevoId('tareas'), fecha: fe, texto: x.texto, cant: x.cant, area: areaNueva(), orden: base + k, por: miId || '', porNombre: yo });
+        t = nTarea({ id: nuevoId('tareas'), fecha: fe, texto: x.texto, cant: x.cant, area: zonaNueva() === 'cocina' ? '' : zonaNueva(), orden: base + k, por: miId || '', porNombre: yo });
       S.tareas.push(t);
       guardar('tareas', t, true);
     });

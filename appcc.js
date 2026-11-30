@@ -2,6 +2,7 @@
 const APT = { limpieza: 'Limpieza', temp: 'Temperatura', recepcion: 'Recepción' };
 const apLista = () =>
   S.appcc
+    .filter((a) => verZona(zonaDeAppcc(a)))
     .filter((a) => (apPer === 'mes' ? a.fecha.slice(0, 7) === apDia.slice(0, 7) : a.fecha === apDia))
     .sort((a, z) => (z.fecha + z.hora).localeCompare(a.fecha + a.hora));
 const apValor = (a) => (a.tipo === 'limpieza' ? '' : a.valor == null ? '' : fNum(a.valor, 1) + ' °C');
@@ -42,7 +43,7 @@ function vAppcc() {
   ['Cámara 1', 'Cámara 2', 'Congelador', 'Mesa fría'].concat(apTipo === 'limpieza' ? ['Área de pastas', 'Almacén', 'Cámaras y bodega', 'Plancha y freidoras', 'Suelos'] : []).forEach((x) => {
     pts[x] = 1;
   });
-  S.appcc.forEach((a) => {
+  S.appcc.filter((a) => verZona(zonaDeAppcc(a))).forEach((a) => {
     if (a.punto) pts[a.punto] = 1;
   });
   const lblP = { temp: 'Equipo', limpieza: 'Zona o equipo', recepcion: 'Proveedor' }[apTipo];

@@ -107,9 +107,9 @@ function vEventos() {
       '<div class="bar"><span class="hint grow">Junta varios platos, pon el precio por persona y verás el food cost del menú entero. Para crear uno rápido: en Platos, «Más › Seleccionar varios», marca los platos y «Crear un menú con ellos».</span><button class="btn primary" type="button" data-act="ev-nuevo">Nuevo</button>' +
       expHTML() +
       '</div>' +
-      (S.eventos.length
+      (S.eventos.filter(verMenu).length
         ? '<section class="card"><div class="rows">' +
-          ordenados(S.eventos)
+          ordenados(S.eventos.filter(verMenu))
             .map(
               (x) =>
                 '<button class="row" type="button" data-act="ev-abrir" data-id="' +

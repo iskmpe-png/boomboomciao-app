@@ -8,10 +8,10 @@ function buscarTodo(texto) {
       if (lista.length) out.push({ grupo, lista: lista.slice(0, 6), total: lista.length });
     };
   add('Apartados', Object.keys(SUBS).reduce((l, s) => l.concat(SUBS[s].filter((x) => tiene(x[1])).map((x) => ({ t: x[1], d: SECN[s], h: '#' + s + '-' + x[0] }))), []));
-  add('Platos y elaboraciones', ordenados(S.platos).filter((p) => tiene(p.nombre)).map((p) => ({ t: p.nombre, d: grupoDe(p) + (p.pvp > 0 ? ' · ' + fEur.format(p.pvp) : ''), plato: p.id })));
-  add('Productos', ordenados(S.productos).filter((p) => tiene(p.nombre)).map((p) => ({ t: p.nombre, d: (p.proveedor || 'Sin proveedor') + ' · ' + fEur.format(p.precio) + UDP[p.unidad].slice(1), prod: p.nombre })));
-  add('Proveedores', nombresProv().filter(tiene).map((n) => ({ t: n, d: 'Ver sus productos', prov: n })));
-  add('Compras', S.compras.filter((c) => tiene(c.proveedor + ' ' + (c.albaran || ''))).sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).map((c) => ({ t: c.proveedor + (c.albaran ? ' · ' + c.albaran : ''), d: ZONATXT[zonaDeCompra(c)] + ' · ' + fFecha(c.fecha) + ' · ' + fEur.format(c.importe), h: '#almacen-compras', mes: c.fecha.slice(0, 7) })));
+  add('Platos y elaboraciones', ordenados(S.platos).filter((p) => enArea(p) && tiene(p.nombre)).map((p) => ({ t: p.nombre, d: grupoDe(p) + (p.pvp > 0 ? ' · ' + fEur.format(p.pvp) : ''), plato: p.id })));
+  add('Productos', ordenados(S.productos).filter((p) => enZona(p) && tiene(p.nombre)).map((p) => ({ t: p.nombre, d: (p.proveedor || 'Sin proveedor') + ' · ' + fEur.format(p.precio) + UDP[p.unidad].slice(1), prod: p.nombre })));
+  add('Proveedores', nombresProv().filter((n) => tiene(n) && verProveedor(n)).map((n) => ({ t: n, d: 'Ver sus productos', prov: n })));
+  add('Compras', comprasVista().filter((c) => tiene(c.proveedor + ' ' + (c.albaran || ''))).sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).map((c) => ({ t: c.proveedor + (c.albaran ? ' · ' + c.albaran : ''), d: ZONATXT[zonaDeCompra(c)] + ' · ' + fFecha(c.fecha) + ' · ' + fEur.format(c.importe), h: '#almacen-compras', mes: c.fecha.slice(0, 7) })));
   add('Manual de la casa', ordenadosManual().filter((m) => tiene(m.titulo + ' ' + m.texto)).map((m) => ({ t: m.titulo, d: m.texto.replace(/\s+/g, ' ').slice(0, 70), manual: m.titulo })));
   return out;
 }

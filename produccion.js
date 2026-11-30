@@ -49,7 +49,7 @@ function calcPlan() {
 }
 function vProduccion() {
   const v = plan(false),
-    bs = ordenados(S.platos.filter((p) => p.base));
+    bs = ordenados(S.platos.filter((p) => p.base && enArea(p)));
   $('vista').innerHTML =
     '<div class="bar"><div class="field corto"><label for="plan-fecha">Día</label><input id="plan-fecha" type="date" value="' +
     esc(planF) +

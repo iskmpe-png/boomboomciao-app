@@ -7,7 +7,7 @@ function ventasMes(crear) {
   }
   return v;
 }
-const mermaDeZona = (m) => !area || areaDe(prod(m.productoId) || idx().pl.get(m.platoId) || '') === area;
+const mermaDeZona = (m) => verZona(zonaDeMerma(m));
 function costeRealMes() {
   /* En una zona, solo lo suyo: inventarios, compras y ventas de sus platos */
   const ini = cierresJuntos((c) => (!area || c.area === area) && c.fecha < mesM + '-01'),
@@ -39,7 +39,7 @@ function vPanel() {
   const compras = suma(delMes(comprasVista()), (c) => c.importe),
     mermas = suma(delMes(S.mermas).filter(mermaDeZona), valM),
     ult = cierresJuntos((c) => !area || c.area === area),
-    pl = S.platos.filter((p) => !p.base),
+    pl = S.platos.filter((p) => !p.base && enArea(p)),
     fcs = pl.map(fcGen).filter((x) => x != null).concat(fcMenus()),
     cr = costeRealMes();
   const peores = pl
@@ -50,7 +50,7 @@ function vPanel() {
   const nAl = alertas().length,
     nCo = comparables().filter((c) => c.otros.some((o) => usos(o.id) > 0)).length,
     nPe = porPedir().length,
-    nAp = S.appcc.filter((a) => a.fecha === hoy()).length;
+    nAp = S.appcc.filter((a) => a.fecha === hoy() && verZona(zonaDeAppcc(a))).length;
   const av = (n, t, h) =>
     '<a class="row" href="#' +
     h +
@@ -144,7 +144,7 @@ function vPanel() {
     av(nAl, 'Cambios de precio', 'precios-alertas') +
     av(nCo, 'Productos con proveedor más barato', 'precios-comparar') +
     av(nPe, 'Productos por pedir', 'almacen-pedidos') +
-    (puede(2) ? av(pendientesMios().length, 'Cambios de albaranes por aprobar', 'almacen-compras') : '') +
+    (puede(2) ? av(pendientesMios().filter((y) => verZona(areaPend(y.x))).length, 'Cambios de albaranes por aprobar', 'almacen-compras') : '') +
     av(sinEnlazar().length, 'Productos sin enlazar a un plato', 'precios-productos') +
     '<a class="row" href="#cocina-appcc" style="text-decoration:none"><span class="n"><b>Registros APPCC de hoy</b></span><span class="d"><span class="pill' +
     (nAp ? ' ok' : ' warn') +

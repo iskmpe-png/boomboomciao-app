@@ -17,7 +17,7 @@ function porPedir() {
   const s = stockActual();
   if (!s) return [];
   return S.productos
-    .filter((p) => p.minimo > 0 && (Number(s.m[p.id]) || 0) < p.minimo)
+    .filter((p) => enZona(p) && p.minimo > 0 && (Number(s.m[p.id]) || 0) < p.minimo)
     .map((p) => ({ p: p, stock: Number(s.m[p.id]) || 0, pedir: r3(p.minimo - (Number(s.m[p.id]) || 0)) }));
 }
 /* ---- Compras ---- */
@@ -83,7 +83,7 @@ function compraHTML(c) {
     '<div class="compra-d">' +
     (c.lineas.length
       ? '<div class="tabla"><table class="nivel"><thead><tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Importe</th></tr></thead><tbody>' +
-        c.lineas.map((l) => '<tr><td>' + esc(l.nombre) + '</td><td>' + fNum(l.cantidad, 3) + ' ' + UDI[l.unidad] + '</td><td>' + fEur.format(l.precio) + UDP[l.unidad].slice(1) + '</td><td>' + fEur.format(importeLinea(l)) + '</td></tr>').join('') +
+        c.lineas.map((l) => '<tr><td>' + esc(l.nombre) + (l.caja ? cajaLineaHTML(l.caja) : '') + '</td><td>' + fNum(l.cantidad, 3) + ' ' + UDI[l.unidad] + '</td><td>' + fEur.format(l.precio) + UDP[l.unidad].slice(1) + '</td><td>' + fEur.format(importeLinea(l)) + '</td></tr>').join('') +
         '</tbody><tfoot><tr><td>Total sin IVA</td><td></td><td></td><td>' + fEur.format(c.importe) + '</td></tr></tfoot></table></div>'
       : '<p class="hint">Apuntada solo con el importe, sin productos.</p>') +
     (c.pendientes.length ? '<div class="rows">' + c.pendientes.map((x) => filaPend({ c: c, x: x }, false)).join('') + '</div>' : '') +
@@ -202,7 +202,7 @@ function vCompras() {
       ? '<div class="field"><label for="f-cprov">Proveedor</label><select id="f-cprov"><option value="">Todos</option>' + provs.map((p) => '<option' + (p === filCompra ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select></div>'
       : '') +
     '<div class="rows" id="lista-compras"></div></section></div>' +
-    '<div class="col"><section class="card"><h3>Por proveedor</h3><div class="barras" id="c-prov"></div></section><section class="card"><h3>Archivo de albaranes</h3><div id="c-arch"></div></section></div></div>';
+    '<div class="col"><section class="card"><h3>Por proveedor</h3><div class="barras" id="c-prov"></div></section>' + (area ? '' : '<section class="card"><h3>Archivo de albaranes</h3><div id="c-arch"></div></section>') + '</div></div>';
   listaCompras();
   repasarFormatos();
   cargarEspacio();
