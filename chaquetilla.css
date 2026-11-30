@@ -415,43 +415,8 @@ table.tj tr.grupo[data-a='sala'] td { background: var(--a-sala); }
   .bar > span.grow:empty { display: none; }
 }
 
-/* ---- Etiquetas: un toque por producto, un solo botón de imprimir ---- */
-.et-pant { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }
-.et-estado .est { display: flex; width: 100%; padding: 10px 14px; border-radius: 14px; font-size: 0.95rem; }
-.et-buscar { position: relative; }
-.et-buscar input { width: 100%; height: 50px; border-radius: 16px; }
-.et-listas { display: flex; flex-wrap: wrap; gap: 8px; }
-.et-filas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.et-fila { background: var(--surface); border: 1.5px solid var(--line); border-radius: 18px; padding: 8px 10px 8px 14px; }
-.et-fila.con { border-color: var(--accent); }
-.et-linea { display: flex; align-items: center; gap: 8px; }
-.et-nom { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 52px; justify-content: center; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; padding: 0; font: inherit; }
-.et-nom b { font-size: 1rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.et-sub { font-size: 0.78rem; color: var(--muted); }
-.et-cant { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-.et-b { width: 46px; height: 46px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-size: 1.35rem; font-weight: 700; cursor: pointer; }
-.et-b.et-sumar { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
-.et-fila .et-n { width: 44px; height: 46px; min-height: 46px; padding: 0; text-align: center; font-size: 1.15rem; font-weight: 800; border-color: transparent; background: none; }
-.et-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.et-fila > .et-edit { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 12px; }
-.et-edit .ancho, .et-edit .et-prev { grid-column: 1 / -1; }
-.et-campo { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
-.et-campo input, .et-campo select { width: 100%; }
-.et-prev { display: flex; flex-direction: column; gap: 6px; align-items: center; }
-.et-mas > summary, .et-impr summary { cursor: pointer; font-weight: 700; min-height: 40px; display: flex; align-items: center; }
-.et-acc { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-.et-pie { position: sticky; bottom: 12px; z-index: 6; }
-.et-pie .btn { width: 100%; }
-.et-pie .btn.primary.grande:disabled { opacity: 1; background: var(--surface); color: var(--muted); border: 1.5px dashed var(--line); box-shadow: none; }
-body.con-tabbar .et-pie { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
-@media (min-width: 1040px) { body.con-tabbar .et-pie { bottom: 12px; } }
-.et-ajustes > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; }
-.et-ajustes > .col { gap: 14px; margin-top: 8px; }
-.et-ajustes .et-fmt { order: 0; }
-.et-impr { display: flex; flex-direction: column; gap: 10px; }
-.et-impr h3 { margin: 0; }
+/* ---- Etiquetas: código para conectar el ordenador de la impresora ---- */
 .et-codigo { width: 100%; font: 0.75rem/1.4 ui-monospace, Consolas, monospace; word-break: break-all; }
-.et-pant:has(.et-fila.abierta) .et-pie { position: static; }
 @media (max-width: 560px) { .bar input[type='date'] { padding-left: 10px; padding-right: 4px; } }
 
 /* ---- Horarios: una semana a la vista, tocar un día para cambiarlo ---- */
