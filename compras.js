@@ -184,9 +184,10 @@ function vCompras() {
     '<div class="bar">' +
     mesHTML() +
     '<div class="resumen"><b class="g" id="c-total"></b><span id="c-n"></span></div>' +
-    (sLim && sLim.images ? '<button class="btn primary" type="button" data-act="escanear">Leer albarán (foto o PDF)</button>' : '') +
+    (sLim && sLim.images ? '<button class="btn primary" type="button" data-act="escanear">Leer albarán (foto o PDF)</button><button class="btn" type="button" data-act="cola-subir">Subir varios a la cola</button>' : '') +
     expHTML() +
     '</div>' +
+    '<div id="cola-w">' + colaHTML() + '</div>' +
     pendientesHTML() +
     avisoKgLHTML() +
     (area ? '' : '<section class="card"><h3>Total por zona</h3><div class="barras" id="c-zona"></div></section>') +

@@ -21,11 +21,12 @@ const tipoDoc = (f) => {
   return '';
 };
 /* Devuelve { textos: [texto…], imagenes: [Blob…] } con lo que hay dentro del archivo */
-async function leerDocumento(f) {
+/* max: lado mayor, en puntos, de las fotos que se mandan a leer */
+async function leerDocumento(f, max = 2200) {
   const tipo = tipoDoc(f);
   if (tipo === 'imagen') {
     try {
-      return { textos: [], imagenes: [await reducir(f, 2200)] };
+      return { textos: [], imagenes: [await reducir(f, max)] };
     } catch (e) {
       throw new Error(
         /heic|heif/i.test(f.type + f.name)
@@ -82,7 +83,7 @@ async function leerDocumento(f) {
       else if (imagenes.length < 24) {
         /* Página escaneada: no tiene texto, se manda como foto */
         const vp = pg.getViewport({ scale: 1 }),
-          v = pg.getViewport({ scale: Math.min(3, 2200 / Math.max(vp.width, vp.height)) }),
+          v = pg.getViewport({ scale: Math.min(3, max / Math.max(vp.width, vp.height)) }),
           cv = document.createElement('canvas');
         cv.width = Math.round(v.width);
         cv.height = Math.round(v.height);
