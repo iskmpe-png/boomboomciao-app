@@ -30,7 +30,7 @@ async function escanear() {
       'Proveedores conocidos: ' +
       proveedores().join(', ') +
       '\nProductos conocidos: ' +
-      S.productos.map((p) => p.nombre + (p.proveedor ? ' (' + p.proveedor + ')' : '')).join('; ').slice(0, 15000) +
+      S.productos.map((p) => p.nombre + (p.proveedor ? ' (' + p.proveedor + ')' : '')).join('; ').slice(0, 30000) +
       (textos.length ? '\n\nTEXTO DEL DOCUMENTO (las columnas van separadas por ;):\n' + textos.join('\n').slice(0, 30000) : '');
     /* Hasta 4 páginas por consulta; si hay más, se leen por tandas y se juntan las líneas */
     let d = null;
@@ -58,8 +58,8 @@ async function escanear() {
         Math.abs(p.precio - l.precio) >= 0.005 &&
         (!p.proveedor || !pvx || norm(p.proveedor) === norm(pvx))
       );
-      /* Quien no puede aprobar pide que lo creen: queda pendiente para el encargado */
-      l.nuevo = !p && !puedeArea(areaNueva()) && !!l.nombre.trim();
+      /* Lo que no está en Precios viene marcado para entrar (o para pedirlo, si no puede aprobar) */
+      l.nuevo = !p && !!l.nombre.trim();
     });
     const fe = /^\d{4}-\d{2}-\d{2}$/.test((d && d.fecha) || '') ? d.fecha : hoy();
     escaneo = {
@@ -96,6 +96,30 @@ function lineaEscaneada(l, pvx) {
   return x;
 }
 const PEND_TXT = 'queda pendiente de aprobar por el encargado';
+/* La zona de lo que entra por un albarán: la de la persona, si es de una sola; si no, la de los
+   productos que ya hay de ese proveedor; y si el proveedor es nuevo, la elegida arriba */
+function zonaCompra(proveedor) {
+  if (miArea() !== 'todas') return miArea();
+  const n = norm(proveedor),
+    c = {};
+  if (n)
+    S.productos.forEach((p) => {
+      if (norm(p.proveedor) === n) c[areaDe(p)] = (c[areaDe(p)] || 0) + 1;
+    });
+  return Object.keys(c).sort((a, z) => c[z] - c[a])[0] || areaDe(areaProdNueva());
+}
+/* Un producto del mismo proveedor que se parece, para no crearlo dos veces */
+function parecidoProv(nombre, proveedor) {
+  const p = norm(proveedor) ? buscarProv(nombre, proveedor) : null;
+  return p && norm(p.proveedor) === norm(proveedor) ? p : null;
+}
+/* Enlaza una línea con un producto elegido a mano (o la suelta, con p vacío) */
+function enlazarLinea(l, p) {
+  l.pid = p ? p.id : '';
+  l.pasar = !!(p && puedeArea(p) && p.unidad === 'ud' && l.conv && l.unidad !== 'ud');
+  l.act = !!(p && puedeArea(p) && (p.unidad === l.unidad || l.pasar) && l.precio > 0 && Math.abs(p.precio - l.precio) >= 0.005);
+  if (!p) l.nuevo = !l.noCrear && !!l.nombre.trim();
+}
 function notaLinea(l) {
   return (l.conv ? '<span class="hint sc-conv">' + esc(convTxt(l.conv, l.cantidad, l.precio)) + '</span>' : '') + notaLinea0(l);
 }
@@ -103,9 +127,13 @@ function notaLinea0(l) {
   const p = prod(l.pid);
   if (!p) {
     if (!l.nombre.trim()) return '<span class="hint">No está en Precios</span>';
-    return puedeArea(areaNueva())
-      ? '<label class="check"><input type="checkbox" data-sc="nuevo"' + (l.nuevo ? ' checked' : '') + '> No está en Precios: crearlo</label>'
-      : '<label class="check"><input type="checkbox" data-sc="nuevo"' + (l.nuevo ? ' checked' : '') + '> No está en Precios: pedir al encargado que lo cree</label>';
+    const z = zonaCompra(escaneo.proveedor),
+      s = parecidoProv(l.nombre, escaneo.proveedor);
+    return (
+      '<label class="check"><input type="checkbox" data-sc="nuevo"' + (l.nuevo ? ' checked' : '') + '> No está en Precios: ' +
+      (puedeArea(z) ? 'crearlo en ' + ZONATXT[z] : 'pedir al encargado que lo cree') + '</label>' +
+      (s ? '<button class="link" type="button" data-act="sc-usar" data-id="' + esc(s.id) + '">¿Es «' + esc(s.nombre) + '»? Usar ese</button>' : '')
+    );
   }
   const otro = p.proveedor && escaneo.proveedor && norm(p.proveedor) !== norm(escaneo.proveedor),
     dif = l.precio > 0 && Math.abs(p.precio - l.precio) >= 0.005;
@@ -230,14 +258,18 @@ async function guardarEscaneo() {
     pas = 0;
   const lineas = [],
     pend = [],
-    pid0 = Date.now().toString(36);
+    pid0 = Date.now().toString(36),
+    zona = zonaCompra(e.proveedor);
+  let fuera = 0;
   e.lineas.forEach((l, k) => {
     let p = prod(l.pid);
-    if (!p && l.nuevo && l.nombre.trim() && !prodPorNombre(l.nombre)) {
-      if (puedeArea(areaNueva())) {
-        p = crearProd(l.nombre, e.proveedor, l.precio, l.unidad);
+    if (!p && l.nuevo && l.nombre.trim()) {
+      /* Si ya hay uno con ese nombre (por ejemplo, repetido en este albarán), la línea se enlaza a él */
+      p = prodPorNombre(l.nombre);
+      if (!p && puedeArea(zona)) {
+        p = crearProd(l.nombre, e.proveedor, l.precio, l.unidad, zona);
         nue++;
-      } else pend.push({ id: pid0 + k, tipo: 'nuevo', k: lineas.length, nombre: l.nombre.trim(), unidad: l.unidad, precio: l.precio, area: areaNueva() });
+      } else if (!p) pend.push({ id: pid0 + k, tipo: 'nuevo', k: lineas.length, nombre: l.nombre.trim(), unidad: l.unidad, precio: l.precio, area: zona });
     } else if (p && !puedeArea(p)) {
       /* Cocina sube el albarán tal cual; lo que cambia Precios lo aprueba el encargado */
       if (p.unidad !== l.unidad && l.precio > 0) pend.push({ id: pid0 + k, tipo: 'formato', k: lineas.length, pid: p.id, nombre: p.nombre, unidad: l.unidad, precio: l.precio, de: p.unidad });
@@ -248,7 +280,7 @@ async function guardarEscaneo() {
         pas++;
       }
       if (l.act && p.unidad === l.unidad && cambiarPrecio(p, l.precio)) act++;
-    }
+    } else fuera++;
     lineas.push({
       nombre: p ? p.nombre : l.nombre,
       productoId: p ? p.id : '',
@@ -302,6 +334,7 @@ async function guardarEscaneo() {
       (act ? ' · ' + act + (act === 1 ? ' precio actualizado' : ' precios actualizados') : '') +
       (nue ? ' · ' + nue + (nue === 1 ? ' producto nuevo' : ' productos nuevos') : '') +
       (pas ? ' · ' + pas + (pas === 1 ? ' producto pasado a kg/L' : ' productos pasados a kg/L') : '') +
+      (fuera ? ' · ' + fuera + (fuera === 1 ? ' línea se guardó sin entrar en Precios' : ' líneas se guardaron sin entrar en Precios') : '') +
       (pend.length ? ' · ' + pend.length + (pend.length === 1 ? ' cambio queda pendiente' : ' cambios quedan pendientes') + ' de aprobar' : ''),
   );
 }

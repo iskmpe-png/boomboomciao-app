@@ -18,10 +18,7 @@ function nuevoInput2(e) {
     const c = t.dataset.sl;
     if (c === 'nombre') {
       l.nombre = t.value;
-      const p = prodPorNombre(t.value);
-      l.pid = p ? p.id : '';
-      l.pasar = !!(p && puedeArea(p) && p.unidad === 'ud' && l.conv && l.unidad !== 'ud');
-      l.act = !!(p && puedeArea(p) && (p.unidad === l.unidad || l.pasar) && l.precio > 0 && Math.abs(p.precio - l.precio) >= 0.005);
+      enlazarLinea(l, prodPorNombre(t.value));
     } else {
       if (c === 'unidad') l.unidad = uni(t.value);
       else l[c] = parse(t.value);
@@ -36,6 +33,8 @@ function nuevoInput2(e) {
   if (t.dataset.sc && escaneo) {
     const l = escaneo.lineas[+t.closest('.sc-l').dataset.k];
     if (l) l[t.dataset.sc] = t.checked;
+    /* Si se desmarca, no se vuelve a marcar solo al corregir el nombre */
+    if (l && t.dataset.sc === 'nuevo') l.noCrear = !t.checked;
     return true;
   }
   if (t.dataset.vig && ventasImp) {
@@ -120,6 +119,19 @@ function nuevoClick2(b, a) {
   if (a === 'sc-cancelar') {
     escaneo = null;
     vCompras();
+    return true;
+  }
+  if (a === 'sc-usar') {
+    const f = b.closest('.sc-l'),
+      l = escaneo && escaneo.lineas[+f.dataset.k],
+      p = prod(b.dataset.id);
+    if (l && p) {
+      l.nombre = p.nombre;
+      enlazarLinea(l, p);
+      q(f, '[data-sl="nombre"]').value = p.nombre;
+      q(f, '[data-out="n"]').innerHTML = notaLinea(l);
+      pintaScExtra();
+    }
     return true;
   }
   if (a === 'sc-quitar') {

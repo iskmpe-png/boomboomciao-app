@@ -202,7 +202,7 @@ const nCompra = (c) => ({
       unidad: uni(x.unidad),
       precio: Number(x.precio) || 0,
       de: String(x.de == null ? '' : x.de),
-      area: x.area === 'barra' ? 'barra' : '',
+      area: x.area === 'barra' || x.area === 'sala' ? x.area : '',
     })),
 });
 const nAppcc = (a) => ({

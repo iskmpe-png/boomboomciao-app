@@ -121,9 +121,9 @@ function inputPrecios(e) {
   else p[c] = t.value;
   guardar('productos', p);
 }
-function crearProd(nombre, proveedor, precio, unidad) {
+function crearProd(nombre, proveedor, precio, unidad, zona) {
   const p = nProd({
-    area: areaProdNueva(),
+    area: zona === undefined ? areaProdNueva() : zona === 'cocina' ? '' : zona,
     id: nuevoId('productos'),
     nombre: nombre.trim(),
     proveedor: proveedor.trim(),

@@ -47,6 +47,7 @@ function volcar(key) {
   }
   p.saving = true;
   p.dirty = false;
+  p.fallo = false;
   let t;
   try {
     if (db) t = ref(p.col, p.obj.id).set(limpio(p.obj));
@@ -73,7 +74,8 @@ function volcar(key) {
         estado('Solo lectura');
       } else {
         p.dirty = true;
-        estado('No se pudo guardar. Se reintentará con tu próximo cambio.');
+        p.fallo = true;
+        estado('No se pudo guardar. Se vuelve a intentar solo en unos segundos.');
       }
     },
   ).then(() => {
@@ -84,6 +86,15 @@ function volcar(key) {
     }
   });
 }
+/* Lo que falló al subir (un corte, el servidor ocupado) se reintenta solo, sin esperar a que se
+   vuelva a tocar. De pocos en pocos, para no repetir el atasco */
+setInterval(() => {
+  if (soloLectura) return;
+  Object.keys(pend)
+    .filter((k) => pend[k].fallo && pend[k].dirty && !pend[k].saving)
+    .slice(0, 10)
+    .forEach(volcar);
+}, 15000);
 /* Borrar: el encargado y el dueño, todo. El resto, solo lo que subió él mismo (y en etiquetas,
    las listas y formatos compartidos de su cocina). La base de datos aplica la misma regla. */
 const BORRA_EQUIPO = new Set(['etiquetas']);
