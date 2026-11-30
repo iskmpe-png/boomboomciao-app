@@ -121,7 +121,7 @@ const nProd = (p) => ({
   familia: String(p.familia || ''),
   /* Grupo para comparar que asigna la IA (producto + variedad + presentación) y el nombre que tenía entonces */
   ...(p.clave ? { clave: String(p.clave).slice(0, 60), claveDe: String(p.claveDe || '') } : {}),
-  area: p.area === 'barra' ? 'barra' : '',
+  area: p.area === 'barra' || p.area === 'sala' ? p.area : '',
   /* Uso general de la cocina (aceite de freidora, gas del soplete…): no va en ningún escandallo */
   general: !!p.general,
   anterior: Number(p.anterior) || 0,
@@ -138,6 +138,8 @@ const nInv = (v) => ({
   lineas: Array.isArray(v.lineas) ? v.lineas : [],
   total: Number(v.total) || 0,
   por: String(v.por || ''),
+  /* Cada zona lleva su inventario. Los de antes de separarlos son de cocina */
+  area: v.area === 'barra' || v.area === 'sala' ? v.area : 'cocina',
 });
 const nMerma = (m) => ({
   id: m.id,

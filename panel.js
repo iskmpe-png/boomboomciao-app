@@ -8,9 +8,8 @@ function ventasMes(crear) {
   return v;
 }
 function costeRealMes() {
-  const cer = cerradosInv(),
-    ini = cer.filter((c) => c.fecha < mesM + '-01')[0],
-    fin = cer.filter((c) => c.fecha.slice(0, 7) === mesM)[0],
+  const ini = cierresJuntos((c) => c.fecha < mesM + '-01'),
+    fin = cierresJuntos((c) => c.fecha.slice(0, 7) === mesM),
     compras = suma(delMes(S.compras), (c) => c.importe),
     v = ventasMes(false);
   let teo = 0,
@@ -30,13 +29,14 @@ function costeRealMes() {
     compras: compras,
     teo: teo,
     uds: uds,
-    real: ini && fin ? ini.total + compras - fin.total : null,
+    /* Solo se puede restar si antes y después se contaron las mismas zonas */
+    real: ini && fin && ini.zonas === fin.zonas ? ini.total + compras - fin.total : null,
   };
 }
 function vPanel() {
   const compras = suma(delMes(S.compras), (c) => c.importe),
     mermas = suma(delMes(S.mermas), valM),
-    ult = cerradosInv()[0],
+    ult = cierresJuntos(),
     pl = S.platos.filter((p) => !p.base),
     fcs = pl.map(fcGen).filter((x) => x != null).concat(fcMenus()),
     cr = costeRealMes();
@@ -92,6 +92,7 @@ function vPanel() {
       '<p class="hint">Para calcularlo hacen falta ' +
       (cr.ini ? '' : 'un inventario cerrado antes de este mes, ') +
       (cr.fin ? '' : 'un inventario cerrado dentro del mes, ') +
+      (cr.ini && cr.fin ? 'las mismas zonas contadas antes del mes y dentro de él, ' : '') +
       'las compras del mes y las ventas por plato. Compras apuntadas: ' +
       fEur.format(cr.compras) +
       '.</p>';

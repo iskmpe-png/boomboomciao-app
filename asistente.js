@@ -119,8 +119,10 @@ function contexto() {
         (c.lineas.length ? ' (' + c.lineas.length + ' líneas)' : ''),
     ),
   );
-  const u = cerradosInv()[0];
-  if (u) L.push('', 'ÚLTIMO INVENTARIO: ' + fFecha(u.fecha) + ', valor ' + fEur.format(u.total));
+  ZONAS_INV.forEach((z) => {
+    const u = cerradosZona(z)[0];
+    if (u) L.push('', 'ÚLTIMO INVENTARIO DE ' + ZONATXT[z].toUpperCase() + ': ' + fFecha(u.fecha) + ', valor ' + fEur.format(u.total));
+  });
   const pp = porPedir();
   if (pp.length)
     L.push('', 'POR PEDIR: ' + pp.map((x) => x.p.nombre + ' ' + fNum(x.pedir, 2) + ' ' + UDI[x.p.unidad]).join('; '));

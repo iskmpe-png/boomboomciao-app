@@ -8,7 +8,8 @@ $('area-sel').addEventListener('change', (e) => {
   mem('bbc.area', area);
   selFin();
   grp = '';
-  fil.carta = fil.precios = '';
+  fil.carta = fil.precios = fil.inv = '';
+  invSel = '';
   Object.keys(lim).forEach((k) => (lim[k] = Math.min(lim[k], 50)));
   if (abierta) abierta = false;
   pintar();

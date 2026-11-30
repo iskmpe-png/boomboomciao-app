@@ -139,10 +139,12 @@ const gruposLista = () => (enElab() ? gruposElab() : gruposCarta());
 const grupoLista = (p) => p.grupo.trim() || SIN_GRUPO;
 const SIN_GRUPO = 'Platos'; // así se llama, por dentro, lo que no tiene grupo
 const grupoDe = (p) => (p.base ? G_BASE : p.grupo.trim() || 'Platos');
-function abierto(crear) {
-  let v = S.inventarios.filter((x) => !x.cerrado)[0];
+/* El conteo en curso de una zona. «Todo» no tiene conteo propio: es la suma de las zonas */
+function abierto(crear, z = area) {
+  if (!z) return undefined;
+  let v = S.inventarios.filter((x) => !x.cerrado && x.area === z)[0];
   if (!v && crear) {
-    v = nInv({ id: nuevoId('inventarios'), fecha: hoy(), periodo: S.ajustes.periodo });
+    v = nInv({ id: nuevoId('inventarios'), fecha: hoy(), periodo: S.ajustes.periodo, area: z });
     S.inventarios.push(v);
   }
   return v;
@@ -190,9 +192,9 @@ const elabsCon = (pid) => S.platos.filter((b) => b.base && b.ingredientes.some((
 function sinEnlazar() {
   const e = enlaces();
   return S.productos
-    .filter((p) => !p.general && enArea(p) && !e.P.has(p.id))
+    .filter((p) => !p.general && enZona(p) && !e.P.has(p.id))
     .map((p) => ({ x: p, base: false }))
-    .concat(S.platos.filter((b) => b.base && b.nombre && enArea(b) && !e.B.has(b.id)).map((b) => ({ x: b, base: true })));
+    .concat(S.platos.filter((b) => b.base && b.nombre && enZona(b) && !e.B.has(b.id)).map((b) => ({ x: b, base: true })));
 }
 function enlaceHTML(p) {
   if (p.general) return '<span class="pill">Uso general</span>';

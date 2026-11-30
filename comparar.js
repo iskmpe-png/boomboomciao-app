@@ -2,7 +2,7 @@
 function comparables() {
   const out = [];
   idx().fam.forEach((l0, fam) => {
-    const l = l0.filter(enArea);
+    const l = l0.filter(enZona);
     if (l.length < 2) return;
     const byU = {};
     /* Por unidades no se compara: una nata de 1 L y otra de 2 L no valen lo mismo «por unidad» */

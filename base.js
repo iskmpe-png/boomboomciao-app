@@ -200,7 +200,10 @@ function mem(k, v) {
 let area = mem('bbc.area');
 if (area !== 'barra' && area !== 'sala' && area !== '') area = 'cocina';
 /* La sala no tiene productos ni platos propios: los ve todos */
-const enArea = (x) => !area || area === 'sala' || (area === 'barra' ? x.area === 'barra' : x.area !== 'barra');
+const enArea = (x) => !area || area === 'sala' || (area === 'barra' ? x.area === 'barra' : x.area !== 'barra' && x.area !== 'sala');
+/* Los productos y el inventario van cada uno a su zona (cocina, barra o sala); en «Todo», todos */
+const enZona = (x) => !area || areaDe(x) === area;
+const areaProdNueva = () => (area === 'barra' || area === 'sala' ? area : '');
 const areaNueva = () => (area === 'barra' ? 'barra' : '');
 let tt;
 function toast(t) {

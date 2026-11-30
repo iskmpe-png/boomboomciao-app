@@ -3,7 +3,7 @@ function filtradosProd(k) {
   const f = norm(fil[k]),
     pk = idx().pk;
   return ordenados(S.productos).filter(
-    (p) => enArea(p) && (k !== 'precios' || !prov || p.proveedor === prov) && (k !== 'precios' || estadoProd(p)) && (!f || pk.get(p.id).indexOf(f) >= 0),
+    (p) => enZona(p) && (k !== 'precios' || !prov || p.proveedor === prov) && (k !== 'precios' || estadoProd(p)) && (!f || pk.get(p.id).indexOf(f) >= 0),
   );
 }
 /* Filtro «Mostrar» de Precios */
@@ -24,7 +24,7 @@ function listaProd() {
   const l = filtradosProd('precios');
   /* Las elaboraciones de la casa se enseñan al final, como un producto más con su coste */
   const f = norm(fil.precios),
-    casa = prov || estProd ? [] : ordenados(S.platos.filter((b) => b.base && b.nombre && enArea(b) && (!f || norm(b.nombre).indexOf(f) >= 0)));
+    casa = prov || estProd ? [] : ordenados(S.platos.filter((b) => b.base && b.nombre && enZona(b) && (!f || norm(b.nombre).indexOf(f) >= 0)));
   $('lista-casa').hidden = !casa.length;
   $('lista-casa').innerHTML = casa.length
     ? '<span class="hint">' + casa.length + (casa.length === 1 ? ' elaboración de la casa' : ' elaboraciones de la casa') + ' · su precio es lo que cuesta producirla</span><div class="rows">' +
@@ -123,7 +123,7 @@ function inputPrecios(e) {
 }
 function crearProd(nombre, proveedor, precio, unidad) {
   const p = nProd({
-    area: areaNueva(),
+    area: areaProdNueva(),
     id: nuevoId('productos'),
     nombre: nombre.trim(),
     proveedor: proveedor.trim(),

@@ -6,7 +6,7 @@ function informeNuevo() {
         ['Compras del mes', E(suma(delMes(S.compras), (c) => c.importe))],
         ['Mermas del mes', E(suma(delMes(S.mermas), valM))],
       ],
-      u = cerradosInv()[0];
+      u = cierresJuntos();
     if (u) f.push(['Valor del stock (' + fFecha(u.fecha) + ')', E(u.total)]);
     if (cr.real != null) {
       f.push(['Consumo real', E(cr.real)]);

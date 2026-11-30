@@ -155,7 +155,7 @@ function infMermas() {
 function infInventario(v) {
   const l = v.lineas.slice().sort((a, z) => (a.proveedor || '').localeCompare(z.proveedor || '', 'es') || a.nombre.localeCompare(z.nombre, 'es'));
   return {
-    titulo: 'Inventario del ' + fFecha(v.fecha),
+    titulo: ZONATXT[v.area] + ' · inventario del ' + fFecha(v.fecha),
     hoja: '',
     sub: PER[v.periodo] + ' · ' + l.length + ' productos' + (quien(v.por) ? ' · cerró ' + quien(v.por) : ''),
     cols: [

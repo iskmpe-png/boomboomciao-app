@@ -115,7 +115,7 @@ function msgDictado(id, r) {
     (r.no.length
       ? '<p class="msg" style="margin-top:6px;background:var(--warn-bg);color:var(--warn)">No reconocí: ' +
         r.no.map(esc).join(' · ') +
-        '. Comprueba que el producto está en Precios' + (id === 'inv-dictado' ? ' (o la elaboración en Carta)' : '') + ' y que dijiste la cantidad.</p>'
+        '. Comprueba que el producto está en Precios' + (id === 'inv-dictado' ? ' (o la elaboración en Carta), que es de esta zona' : '') + ' y que dijiste la cantidad.</p>'
       : '') +
     (!r.ok.length && !r.no.length
       ? '<p class="msg">Escribe o dicta algo primero, por ejemplo: harina 25 kilos.</p>'

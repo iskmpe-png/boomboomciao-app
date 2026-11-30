@@ -5,7 +5,7 @@ const selCaja = (id) => '<i class="selbox" aria-hidden="true"></i>';
 function selBarHTML() {
   const bt = (act, txt, cls, attrs) => '<button class="btn small' + (cls ? ' ' + cls : '') + '" type="button" data-act="' + act + '"' + (attrs || '') + '>' + txt + '</button>';
   /* Mover de zona: se ofrece la otra (o las dos si se ve todo) */
-  const zona = (area !== 'barra' ? bt('sel-zona', 'Pasar a Barra', '', ' data-a="barra"') : '') + (area !== 'cocina' ? bt('sel-zona', 'Pasar a Cocina', '', ' data-a=""') : '');
+  const zona = (area !== 'barra' ? bt('sel-zona', 'Pasar a Barra', '', ' data-a="barra"') : '') + (area !== 'cocina' ? bt('sel-zona', 'Pasar a Cocina', '', ' data-a=""') : '') + (selModo === 'precios' && area !== 'sala' ? bt('sel-zona', 'Pasar a Sala', '', ' data-a="sala"') : '');
   let acc = '';
   if (selModo === 'carta')
     acc = enElab()
@@ -234,7 +234,7 @@ function selZona(dest) {
   selFin();
   sucio();
   pintar();
-  toast((n === 1 ? '1 elemento pasado' : n + ' elementos pasados') + ' a ' + (dest === 'barra' ? 'Barra' : 'Cocina') + (area && area !== (dest || 'cocina') ? ': cambia la zona arriba para verlos.' : '.'));
+  toast((n === 1 ? '1 elemento pasado' : n + ' elementos pasados') + ' a ' + ZONATXT[dest || 'cocina'] + (area && area !== (dest || 'cocina') ? ': cambia la zona arriba para verlos.' : '.'));
 }
 /* Borra de una vez todo lo marcado. Las fichas que usaban un producto o una elaboración
    borrados se quedan con su nombre y su último precio, como al borrar uno solo. */

@@ -336,9 +336,13 @@ V.addEventListener('click', (e) => {
     invSub = b.dataset.v;
     invSel = '';
     vInventario();
+  } else if (a === 'inv-zona') {
+    /* Desde el general se entra a contar en la zona, como si se eligiera arriba */
+    $('area-sel').value = b.dataset.v;
+    $('area-sel').dispatchEvent(new Event('change'));
   } else if (a === 'sumar-inv') {
     const r = leerDictado($('inv-dictado').value, nombresInv());
-    if (r.ok.length) {
+    if (r.ok.length && area) {
       const v = abierto(true);
       r.ok.forEach((x) => {
         v.cantidades[x.p.id] = r3((Number(v.cantidades[x.p.id]) || 0) + x.cant);

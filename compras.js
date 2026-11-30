@@ -1,17 +1,17 @@
 /* ---- Pedidos ---- */
+/* Lo que hay ahora: de cada zona, su conteo en curso o, si no ha empezado ninguno, el último cerrado */
 function stockActual() {
-  const v = abierto(false);
-  if (v && Object.keys(v.cantidades).some((k) => v.cantidades[k] > 0))
-    return { m: v.cantidades, txt: 'el conteo abierto del ' + fFecha(v.fecha) };
-  const c = cerradosInv()[0];
-  if (!c) return null;
+  const l = ZONAS_INV.map(figuraInv).filter(Boolean);
+  if (!l.length) return null;
   const m = {};
-  c.lineas.forEach((l) => {
-    /* Una elaboración no es el producto que se compra, aunque se llamen igual */
-    const p = l.elab ? null : prodPorNombre(l.nombre);
-    if (p) m[p.id] = l.cantidad;
-  });
-  return { m: m, txt: 'el inventario del ' + fFecha(c.fecha) };
+  l.forEach((f) =>
+    f.lineas.forEach((x) => {
+      /* Una elaboración no es el producto que se compra, aunque se llamen igual */
+      const p = x.elab ? null : prod(x.productoId) || prodPorNombre(x.nombre);
+      if (p) m[p.id] = x.cantidad;
+    }),
+  );
+  return { m: m, txt: l.length > 1 ? 'el inventario de cada zona' : (l[0].enCurso ? 'el conteo abierto del ' : 'el inventario del ') + fFecha(l[0].fecha) };
 }
 function porPedir() {
   const s = stockActual();

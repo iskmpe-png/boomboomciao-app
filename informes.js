@@ -125,42 +125,49 @@ function informe() {
   }
   if (pant === 'inventario') {
     if (invSub === 'hist') {
-      const c = cerradosInv(),
+      const c = cerradosVista(),
         sel = invSel && c.find((x) => x.id === invSel);
       if (sel) return infInventario(sel);
       /* Sin ninguno abierto: el resumen y cada inventario en su hoja */
       return [{
-        titulo: 'Historial de inventarios',
+        titulo: 'Historial de inventarios' + (area ? ' · ' + ZONATXT[area] : ''),
         sub: c.length + ' conteos',
         cols: [
           { t: 'Fecha', w: 2 },
+          { t: 'Zona', w: 1.5 },
           { t: 'Frecuencia', w: 2 },
           { t: 'Productos', w: 1.2, r: 1 },
           { t: 'Valor', w: 1.5, r: 1 },
         ],
-        filas: c.map((x) => [T(fFecha(x.fecha)), T(PER[x.periodo]), N(x.lineas.length, 0), E(x.total)]),
+        filas: c.map((x) => [T(fFecha(x.fecha)), T(ZONATXT[x.area]), T(PER[x.periodo]), N(x.lineas.length, 0), E(x.total)]),
         pie: [],
       }].concat(c.slice(0, 24).map(infInventario));
     }
+    /* En «Todo», el general: lo último de cada zona. En una zona, su conteo en curso */
     const v = abierto(false),
-      l = v ? ordenados(contables()).filter((p) => v.cantidades[p.id] > 0) : [];
+      partes = area ? [{ zona: area, lineas: v ? lineasDe(v) : [] }] : ZONAS_INV.map(figuraInv).filter(Boolean);
     let tot = 0;
-    const filas = l.map((p) => {
-      const c = v.cantidades[p.id];
-      tot += c * p.precio;
-      return [T(p.nombre), T(p.proveedor), N(c), T(UDI[p.unidad]), E(p.precio), E(c * p.precio)];
-    });
+    const filas = [];
+    partes.forEach((f) =>
+      f.lineas
+        .slice()
+        .sort((a, z) => a.nombre.localeCompare(z.nombre, 'es'))
+        .forEach((x) => {
+          tot += x.cantidad * x.precio;
+          filas.push((area ? [] : [T(ZONATXT[f.zona])]).concat([T(x.nombre), T(x.proveedor || ''), N(x.cantidad), T(UDI[uni(x.unidad)]), E(x.precio), E(x.cantidad * x.precio)]));
+        }),
+    );
     return {
-      titulo: 'Inventario',
-      sub: 'Conteo del ' + fFecha(v ? v.fecha : hoy()) + ' · ' + PER[S.ajustes.periodo].toLowerCase(),
-      cols: [
+      titulo: area ? 'Inventario de ' + ZONATXT[area] : 'Inventario general',
+      sub: (area ? 'Conteo del ' + fFecha(v ? v.fecha : hoy()) : 'Lo último de cada zona') + ' · ' + PER[S.ajustes.periodo].toLowerCase(),
+      cols: (area ? [] : [{ t: 'Zona', w: 1.3 }]).concat([
         { t: 'Producto', w: 3.2 },
         { t: 'Proveedor', w: 2.2 },
         { t: 'Cantidad', w: 1.2, r: 1 },
         { t: 'Ud.', w: 0.6 },
         { t: 'Precio', w: 1.2, r: 1 },
         { t: 'Valor', w: 1.3, r: 1 },
-      ],
+      ]),
       filas: filas,
       pie: [['Valor del stock', E(tot)]],
     };

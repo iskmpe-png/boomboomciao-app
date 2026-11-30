@@ -87,9 +87,15 @@ function mermasEn(d, h) {
   return q;
 }
 /* Inventario del que se parte: el último contado antes de empezar el periodo (o ese mismo día) */
-const invInicio = (d) => S.inventarios.filter((v) => v.fecha <= d).sort((a, z) => z.fecha.localeCompare(a.fecha))[0] || null;
+/* Cada zona cuenta por su lado: de cada una se toma el conteo que toca y se juntan */
+function juntaInv(vale, orden) {
+  const l = ZONAS_INV.map((z) => S.inventarios.filter((v) => v.area === z && vale(v)).sort(orden)[0]).filter(Boolean);
+  if (!l.length) return null;
+  return { fecha: l.map((v) => v.fecha).sort().pop(), cantidades: Object.assign({}, ...l.map((v) => v.cantidades)) };
+}
+const invInicio = (d) => juntaInv((v) => v.fecha <= d, (a, z) => z.fecha.localeCompare(a.fecha));
 /* Inventario para comparar al final: uno contado el último día o hasta dos días después */
-const invFinal = (h) => S.inventarios.filter((v) => v.fecha >= h && v.fecha <= masDias(h, 2)).sort((a, z) => a.fecha.localeCompare(z.fecha))[0] || null;
+const invFinal = (h) => juntaInv((v) => v.fecha >= h && v.fecha <= masDias(h, 2), (a, z) => a.fecha.localeCompare(z.fecha));
 /* Días de stock que hay que cubrir: el hueco más largo entre dos pedidos al proveedor (7 si no hay calendario) */
 function cobertura(p) {
   const pv = S.proveedores.find((x) => norm(x.nombre) === norm(p.proveedor));
@@ -122,7 +128,7 @@ function calculoConsumo(d, h) {
     fin = invFinal(h),
     dias = diasEntre(d, h);
   const filas = S.productos
-    .filter((p) => enArea(p))
+    .filter((p) => enZona(p))
     .map((p) => {
       const gasto = P[p.id] || 0,
         compra = c.q[p.id] || 0,
@@ -135,7 +141,7 @@ function calculoConsumo(d, h) {
       return { p: p, gasto: gasto, compra: compra, merma: merma, ini: i0, teo: teo, real: real, min: min, semana: diario * 7, otraUd: !!c.otraUd[p.id] };
     });
   const elab = S.platos
-    .filter((b) => b.base && enArea(b) && B[b.id] > 0)
+    .filter((b) => b.base && enZona(b) && B[b.id] > 0)
     .map((b) => ({ b: b, q: B[b.id], semana: (B[b.id] / dias) * 7, lotes: ((B[b.id] / dias) * 7) / (b.raciones > 0 ? b.raciones : 1) }))
     .sort((a, z) => z.semana - a.semana);
   return {

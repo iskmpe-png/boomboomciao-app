@@ -407,7 +407,7 @@ function aplicarEscandallos() {
         p.actualizado = ahora;
         precios++;
       } else {
-        p = nProd({ area: areaNueva(), id: nuevoId('productos'), nombre: q.nombre, proveedor: q.proveedor.trim(), precio: q.precio, unidad: q.unidad, actualizado: ahora });
+        p = nProd({ area: areaProdNueva(), id: nuevoId('productos'), nombre: q.nombre, proveedor: q.proveedor.trim(), precio: q.precio, unidad: q.unidad, actualizado: ahora });
         S.productos.push(p);
         prodNuevos++;
       }
@@ -420,7 +420,7 @@ function aplicarEscandallos() {
       if (i.link !== 'nuevo') return;
       let p = prodPorNombre(i.nombre);
       if (!p) {
-        p = nProd({ area: areaNueva(), id: nuevoId('productos'), nombre: i.nombre.trim(), proveedor: (i.proveedor || '').trim(), precio: i.precio || 0, unidad: eiUnidad(i.medida), actualizado: ahora });
+        p = nProd({ area: areaProdNueva(), id: nuevoId('productos'), nombre: i.nombre.trim(), proveedor: (i.proveedor || '').trim(), precio: i.precio || 0, unidad: eiUnidad(i.medida), actualizado: ahora });
         S.productos.push(p);
         guardar('productos', p, true);
         prodNuevos++;
