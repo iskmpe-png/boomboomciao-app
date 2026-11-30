@@ -449,3 +449,7 @@ span.ho-d { cursor: default; }
 .se-sellos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 52px); gap: 8px; }
 .se-sellos li { width: 52px; height: 52px; border-radius: 50%; border: 2px dashed var(--line); display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--muted); }
 .se-sellos li.si { border: 2px solid var(--accent); background: var(--accent); color: var(--on-accent); font-size: 1.3rem; }
+
+/* ---- Inventario: elaboraciones de la casa, en su propio recuadro ---- */
+#inv-elab { margin: 10px 0 14px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; }
+#inv-elab > .rows { margin-top: 6px; }

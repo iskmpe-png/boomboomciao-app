@@ -143,7 +143,7 @@ function informe() {
       }].concat(c.slice(0, 24).map(infInventario));
     }
     const v = abierto(false),
-      l = v ? ordenados(S.productos).filter((p) => v.cantidades[p.id] > 0) : [];
+      l = v ? ordenados(contables()).filter((p) => v.cantidades[p.id] > 0) : [];
     let tot = 0;
     const filas = l.map((p) => {
       const c = v.cantidades[p.id];

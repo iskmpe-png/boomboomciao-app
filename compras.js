@@ -7,7 +7,8 @@ function stockActual() {
   if (!c) return null;
   const m = {};
   c.lineas.forEach((l) => {
-    const p = prodPorNombre(l.nombre);
+    /* Una elaboración no es el producto que se compra, aunque se llamen igual */
+    const p = l.elab ? null : prodPorNombre(l.nombre);
     if (p) m[p.id] = l.cantidad;
   });
   return { m: m, txt: 'el inventario del ' + fFecha(c.fecha) };

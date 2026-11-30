@@ -28,14 +28,18 @@ const claseU = (u) => {
   if (/^(li|lt|l$)/.test(u)) return 'l';
   return 'ud';
 };
-function buscarProd(n) {
+const sinArticulos = (t) => t.replace(/\b(de|del|la|el|los|las)\b/g, ' ').replace(/\s+/g, ' ').trim();
+/* mapa (opcional): nombres donde buscar, cuando no son solo los productos */
+function buscarProd(n, mapa) {
   if (!n) return null;
-  const ex = prodPorNombre(n);
+  let ex = mapa ? mapa.get(n) : prodPorNombre(n);
+  /* «masa pizza» es «masa de pizza»: en lo dictado ya se han quitado los artículos */
+  if (!ex && mapa) mapa.forEach((p, pn) => { if (!ex && sinArticulos(pn) === sinArticulos(n)) ex = p; });
   if (ex) return ex;
   const tk = n.split(' ');
   let mejor = null,
     pm = 0;
-  idx().pn.forEach((p, pn) => {
+  (mapa || idx().pn).forEach((p, pn) => {
     let s = 0;
     if (pn.indexOf(n) >= 0 || n.indexOf(pn) >= 0) s = 0.9 - Math.abs(pn.length - n.length) / 200;
     else {
@@ -50,7 +54,7 @@ function buscarProd(n) {
   });
   return pm >= 0.5 ? mejor : null;
 }
-function leerDictado(t) {
+function leerDictado(t, mapa) {
   const ok = [],
     no = [];
   String(t)
@@ -80,7 +84,7 @@ function leerDictado(t) {
           resto = s.replace(w[0], ' ');
         }
       }
-      const p = buscarProd(norm(resto.replace(/\b(de|del|la|el|los|las)\b/g, ' ')));
+      const p = buscarProd(norm(resto.replace(/\b(de|del|la|el|los|las)\b/g, ' ')), mapa);
       if (!p || !(cant > 0)) {
         no.push(ch.trim());
         return;
@@ -111,7 +115,7 @@ function msgDictado(id, r) {
     (r.no.length
       ? '<p class="msg" style="margin-top:6px;background:var(--warn-bg);color:var(--warn)">No reconocí: ' +
         r.no.map(esc).join(' · ') +
-        '. Comprueba que el producto está en Precios y que dijiste la cantidad.</p>'
+        '. Comprueba que el producto está en Precios' + (id === 'inv-dictado' ? ' (o la elaboración en Carta)' : '') + ' y que dijiste la cantidad.</p>'
       : '') +
     (!r.ok.length && !r.no.length
       ? '<p class="msg">Escribe o dicta algo primero, por ejemplo: harina 25 kilos.</p>'

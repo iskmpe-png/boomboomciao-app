@@ -1,4 +1,53 @@
 /* ---- Inventario ---- */
+/* Las elaboraciones de la casa (masas, salsas…) también se cuentan: valen lo que cuesta producirlas */
+const elabInv = (b) => ({ id: b.id, nombre: b.nombre, proveedor: 'Elaboración de la casa', unidad: b.unidadBase, precio: costeUd(b), area: b.area, elab: true });
+const elabsInv = () => ordenados(S.platos.filter((b) => b.base && b.nombre)).map(elabInv);
+/* Todo lo que se puede contar: los productos de Precios y las elaboraciones */
+const contables = () => S.productos.concat(elabsInv());
+const contable = (id) => {
+  const b = id ? idx().pl.get(id) : null;
+  return prod(id) || (b && b.base ? elabInv(b) : null);
+};
+/* Para dictar: si un producto y una elaboración se llaman igual, gana el que se compra (tiene proveedor) */
+function nombresInv() {
+  const m = new Map(idx().pn);
+  elabsInv().forEach((e) => {
+    const k = norm(e.nombre),
+      p = m.get(k);
+    if (!p || !p.proveedor) m.set(k, e);
+  });
+  return m;
+}
+/* El bloque de elaboraciones empieza plegado y se queda como se deje; al buscar se abre solo */
+let elabAbierto = false;
+document.addEventListener(
+  'toggle',
+  (e) => {
+    if (e.target.id === 'inv-elab' && !norm(fil.inv)) elabAbierto = e.target.open;
+  },
+  true,
+);
+function tituloElab(v) {
+  const l = elabsInv().filter(enArea),
+    n = v ? l.filter((e) => v.cantidades[e.id] > 0).length : 0;
+  return 'Elaboraciones de la casa (' + l.length + ')' + (n ? ' · ' + n + (n === 1 ? ' contada' : ' contadas') : '');
+}
+const contadosPrimero = (l, v) => l.filter((p) => v.cantidades[p.id] > 0).concat(l.filter((p) => !(v.cantidades[p.id] > 0)));
+function bloqueElab(v) {
+  const f = norm(fil.inv);
+  let l = elabsInv().filter((e) => enArea(e) && (!f || norm(e.nombre).indexOf(f) >= 0));
+  if (!l.length) return '';
+  if (!f && v) l = contadosPrimero(l, v);
+  return (
+    '<details id="inv-elab"' +
+    (f || elabAbierto ? ' open' : '') +
+    '><summary id="inv-elab-t">' +
+    esc(tituloElab(v)) +
+    '</summary><div class="rows">' +
+    l.map((e) => filaInv(e, v)).join('') +
+    '</div></details>'
+  );
+}
 function filaInv(p, v) {
   const c = v ? Number(v.cantidades[p.id]) || 0 : 0;
   return (
@@ -7,7 +56,7 @@ function filaInv(p, v) {
     '"><div class="n"><b>' +
     esc(p.nombre) +
     '</b><span>' +
-    esc((p.proveedor ? p.proveedor + ' · ' : '') + fEur.format(p.precio) + ' ' + UDP[p.unidad].slice(1)) +
+    esc(p.elab && !(p.precio > 0) ? 'Sin coste todavía' : (p.proveedor && !p.elab ? p.proveedor + ' · ' : '') + fEur.format(p.precio) + ' ' + UDP[p.unidad].slice(1)) +
     '</span></div>' +
     '<div class="q"><input class="num" data-c="cantidad" type="text" inputmode="decimal" aria-label="Cantidad de ' +
     esc(p.nombre) +
@@ -24,14 +73,18 @@ function filaInv(p, v) {
 function listaInv() {
   const v = abierto(false);
   let l = filtradosProd('inv');
-  if (!norm(fil.inv) && v)
-    l = l.filter((p) => v.cantidades[p.id] > 0).concat(l.filter((p) => !(v.cantidades[p.id] > 0)));
-  $('lista-inv').innerHTML = l.length
-    ? l
-        .slice(0, lim.inv)
-        .map((p) => filaInv(p, v))
-        .join('') + masHTML('inv', l.length)
-    : '<p class="hint" style="padding:10px 0">Ningún producto coincide.</p>';
+  if (!norm(fil.inv) && v) l = contadosPrimero(l, v);
+  const elab = bloqueElab(v);
+  $('lista-inv').innerHTML =
+    elab +
+    (l.length
+      ? l
+          .slice(0, lim.inv)
+          .map((p) => filaInv(p, v))
+          .join('') + masHTML('inv', l.length)
+      : elab
+        ? ''
+        : '<p class="hint" style="padding:10px 0">Ningún producto coincide.</p>');
 }
 function calcInv() {
   if (!$('inv-total')) return null;
@@ -39,7 +92,7 @@ function calcInv() {
   let total = 0,
     n = 0;
   if (v)
-    S.productos.forEach((p) => {
+    contables().forEach((p) => {
       const c = Number(v.cantidades[p.id]) || 0;
       if (c > 0) {
         total += c * p.precio;
@@ -48,6 +101,7 @@ function calcInv() {
     });
   $('inv-total').textContent = fEur.format(total);
   $('inv-n').textContent = n === 1 ? '1 producto contado' : n + ' productos contados';
+  if ($('inv-elab-t')) $('inv-elab-t').textContent = tituloElab(v);
   return { total: total, n: n };
 }
 const cerradosInv = () => S.inventarios.filter((x) => x.cerrado).sort((a, z) => z.fecha.localeCompare(a.fecha));
@@ -164,7 +218,7 @@ function inputInventario(e) {
   const t = e.target,
     f = t.closest('.invrow');
   if (!f || t.dataset.c !== 'cantidad') return;
-  const p = prod(f.dataset.id);
+  const p = contable(f.dataset.id);
   if (!p) return;
   const v = abierto(true),
     c = parse(t.value);
@@ -182,10 +236,10 @@ function cerrarInv() {
     return;
   }
   v.lineas = [];
-  S.productos.forEach((p) => {
+  contables().forEach((p) => {
     const c = Number(v.cantidades[p.id]) || 0;
     if (c > 0)
-      v.lineas.push({ nombre: p.nombre, proveedor: p.proveedor, cantidad: c, unidad: p.unidad, precio: p.precio });
+      v.lineas.push(Object.assign({ nombre: p.nombre, proveedor: p.proveedor, cantidad: c, unidad: p.unidad, precio: p.precio }, p.elab ? { elab: true } : null));
   });
   v.total = Math.round(r.total * 100) / 100;
   v.periodo = S.ajustes.periodo;

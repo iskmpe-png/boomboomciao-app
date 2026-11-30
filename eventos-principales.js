@@ -337,7 +337,7 @@ V.addEventListener('click', (e) => {
     invSel = '';
     vInventario();
   } else if (a === 'sumar-inv') {
-    const r = leerDictado($('inv-dictado').value);
+    const r = leerDictado($('inv-dictado').value, nombresInv());
     if (r.ok.length) {
       const v = abierto(true);
       r.ok.forEach((x) => {
