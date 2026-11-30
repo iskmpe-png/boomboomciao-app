@@ -53,9 +53,9 @@ function vProduccion() {
   $('vista').innerHTML =
     '<div class="bar"><div class="field corto"><label for="plan-fecha">Día</label><input id="plan-fecha" type="date" value="' +
     esc(planF) +
-    '"></div><span class="hint grow">Cantidad a producir de cada elaboración y casilla para marcarla hecha.</span><button class="btn" type="button" data-act="plan-sugerir">Sugerir para una semana</button>' +
+    '"></div>' +
     expHTML() +
-    '</div>' +
+    '<button class="btn" type="button" data-act="plan-sugerir">Sugerir para una semana</button><span class="hint grow">Cantidad a producir de cada elaboración y casilla para marcarla hecha.</span></div>' +
     '<div class="dos"><div class="col"><section class="card"><div class="rows">' +
     (bs.length
       ? bs

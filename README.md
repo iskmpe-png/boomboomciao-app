@@ -60,3 +60,25 @@ La primera cuenta que cree un restaurante queda como administradora de la plataf
 
 Subir el número de versión en `sw.js` (`CACHE = 'bbc-vN'`) para que los dispositivos descarguen la versión nueva,
 y probar primero en el entorno de pruebas.
+
+## Versión 4.0 «Chaquetilla» (en pruebas desde el 28-11-2026)
+
+- Estilo en `chaquetilla.css`; noche automática de 20:00 a 07:00.
+- Fichaje, tablet y usuario maestro: `fichaje.js`, `quiosco.js` y `010-fichaje.sql`.
+- Documentos y firma simple: `papeles.js` y `011-papeles.sql`.
+- Club gratuito (prueba, alta cerrada por defecto): `club.html`, `socios.js` y `013-club.sql`.
+- Los scripts 010, 011 y 013 se ejecutan en la base **antes** de publicar la versión.
+- Pendiente antes de producción: textos de privacidad (fichaje y firma), prueba en el local y plan de copias.
+
+## Versión 4.1 (en pruebas desde el 30-11-2026)
+
+- Etiquetas: un toque por producto, un solo botón de imprimir y estado de la impresora.
+- Puente de impresión para Windows en `puente/` (se descarga como `puente-etiquetas.zip`; si cambia el programa, rehacer el zip) y `014-puente.sql`.
+- APPCC: limpieza primero y foto obligatoria en los tres registros.
+- Horarios: panel semanal y lectura de la hoja con IA (`horarios.js`, `015-horarios.sql`). Alimenta el fichaje.
+- Fichaje sin horas nocturnas ni propuestas de corrección.
+- Club: landing en `club.html`, línea «Trattoria».
+- En la app real, Fichar y Papeles solo los ve el usuario maestro hasta poner `fichajeAbierto: true` en `config.js`.
+- Cuenta y recuperación (4.3): una tarjeta por correo, enlace personal para guardarla y «Recuperar tarjeta» en Control › Club (`017-club-cuenta.sql`).
+- Sellos (4.2): la tarjeta enseña un QR que cambia cada minuto; sala lo sella en Hoy › Sellos del club (`sellos.js`, `016-sellos.sql`, después del 013).
+- Antes de producción: scripts 010, 011, 013, 014 y 015, en ese orden.

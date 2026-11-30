@@ -16,6 +16,8 @@ const nAjustes = (a) => ({
   archivados: (a && Array.isArray(a.archivados) ? a.archivados : []).filter((m) => /^\d{4}-\d{2}$/.test(m)),
   /* Horas que se guardan las fotos de limpieza (de 1 a 48) y avisos personalizados al móvil */
   horasFotos: Number(a && a.horasFotos) >= 1 ? Math.min(48, Math.round(Number(a.horasFotos))) : 24,
+  /* Cómo imprime este restaurante las etiquetas: desde cada móvil o por el puente */
+  impMod: a && a.impMod === 'directo' ? 'directo' : 'movil',
   avisos: (a && Array.isArray(a.avisos) ? a.avisos : []).filter((x) => x && x.id).slice(0, 40).map(nAvisoP),
 });
 const HORA = (h) => (/^\d{2}:\d{2}$/.test(h || '') ? h : '');
@@ -42,6 +44,8 @@ const diasMapa = (o) => {
 const TURNO_D = ['am', 'pm', 'completo', 'libre'];
 const nTurno = (t) => ({
   id: t.id,
+  /* Hoja del horario semanal (foto o PDF) */
+  hoja: t.hoja && t.hoja.ruta ? { ruta: String(t.hoja.ruta).slice(0, 200), nombre: String(t.hoja.nombre || '').slice(0, 120), tipo: t.hoja.tipo === 'pdf' ? 'pdf' : 'foto', tam: +t.hoja.tam || 0, subido: String(t.hoja.subido || ''), por: String(t.hoja.por || ''), pendiente: !!t.hoja.pendiente } : null,
   /* Horario de trabajo de la semana (de donde sale el reparto de la limpieza) */
   horario: (Array.isArray(t.horario) ? t.horario : []).filter((x) => x && x.nombre).slice(0, 60).map((x) => {
     const dias = {};

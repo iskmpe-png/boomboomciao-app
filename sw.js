@@ -1,6 +1,6 @@
 /* Boom Boom Ciao: guarda la app en el dispositivo para que abra sin conexión.
    Sube el número de versión cada vez que publiques cambios. */
-const CACHE = 'bbc-v32';
+const CACHE = 'bbc-v48';
 const BASE = [
   "./",
   "index.html",
@@ -26,6 +26,24 @@ const BASE = [
   "retoques-movil.css",
   "zz-estilo.css",
   "zzz-pomodoro.css",
+  "chaquetilla.css",
+  "inter-latin-400-normal.woff2",
+  "inter-latin-500-normal.woff2",
+  "inter-latin-600-normal.woff2",
+  "inter-latin-700-normal.woff2",
+  "inter-latin-800-normal.woff2",
+  "hoy.js",
+  "fichaje.js",
+  "horarios.js",
+  "sellos.js",
+  "quiosco.js",
+  "papeles.js",
+  "socios.js",
+  "club.html",
+  "club.css",
+  "club.js",
+  "qrcode-generator.js",
+  "jsqr.js",
   "base.js",
   "modelo.js",
   "indices.js",
@@ -95,6 +113,7 @@ const BASE = [
   "recordatorios.js",
   "turnos.js",
   "reparto.js",
+  "horario-equipo.js",
   "cuadre.js",
   "aprobar.js",
   "consumo.js",

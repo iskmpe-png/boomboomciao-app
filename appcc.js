@@ -1,5 +1,5 @@
 /* ---- APPCC ---- */
-const APT = { temp: 'Temperatura', limpieza: 'Limpieza', recepcion: 'Recepción' };
+const APT = { limpieza: 'Limpieza', temp: 'Temperatura', recepcion: 'Recepción' };
 const apLista = () =>
   S.appcc
     .filter((a) => (apPer === 'mes' ? a.fecha.slice(0, 7) === apDia.slice(0, 7) : a.fecha === apDia))
@@ -78,28 +78,28 @@ function vAppcc() {
     '<div class="field wide"><label for="ap-nota">' +
     (apTipo === 'recepcion' ? 'Producto y observaciones' : 'Observaciones') +
     '</label><input id="ap-nota" type="text" autocomplete="off"></div>' +
-    (apTipo === 'limpieza'
-      ? fotosCampoHTML('ap-fotos', 'Fotos de la zona (todas las que quieras)')
-      : '') +
+    fotosCampoHTML('ap-fotos', { limpieza: 'Foto de la zona (obligatoria)', temp: 'Foto del termómetro (obligatoria)', recepcion: 'Foto del albarán o la mercancía (obligatoria)' }[apTipo]) +
     (apTipo === 'temp'
       ? ''
       : '<label class="check" for="ap-ok"><input type="checkbox" id="ap-ok" checked> ' +
         (apTipo === 'limpieza' ? 'Hecho correctamente' : 'Mercancía aceptada') +
         '</label>') +
-    '<button class="btn primary" type="submit">Registrar</button><span class="hint full" id="ap-msg" aria-live="polite">' +
-    (apTipo === 'temp' ? 'Se marca incidencia si una cámara pasa de 5 °C o un congelador de −18 °C.' : apTipo === 'limpieza' ? 'Haz un registro por zona: por ejemplo «Área de pastas» con sus fotos y otro «Almacén» con las suyas.' : '') +
+    '<button class="btn primary" type="submit">Enviar registro</button><span class="hint full" id="ap-msg" aria-live="polite">' +
+    'Sin foto no se puede enviar. ' +
+    (apTipo === 'temp' ? 'Se marca incidencia si una cámara pasa de 5 °C o un congelador de −18 °C.' : apTipo === 'limpieza' ? 'Haz un registro por zona: «Área de pastas» con sus fotos y «Almacén» con las suyas.' : '') +
     '</span></form>' +
     '<datalist id="dl-puntos">' +
     Object.keys(pts)
       .map((x) => '<option value="' + esc(x) + '"></option>')
       .join('') +
     '</datalist></section>' +
-    (apTipo === 'limpieza' ? '<div id="lf-hoy">' + limpiezaHoyHTML() + '</div>' + galeriaHTML() : '') +
+    (apTipo === 'limpieza' ? '<div id="lf-hoy">' + limpiezaHoyHTML() + '</div>' : '') +
+    galeriaHTML() +
     '<section class="card"><div class="rows" id="lista-ap"></div></section>';
   listaAppcc();
   if ($('ap-fotos')) pintaFotosCampo('ap-fotos');
+  pintaGaleria();
   if (apTipo === 'limpieza') {
-    pintaGaleria();
     setTimeout(caducarFotos, 2500);
   }
 }

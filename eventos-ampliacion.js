@@ -87,6 +87,8 @@ function nuevoChange(e) {
   }
   if (t.id === 'ap-tipo') {
     apTipo = t.value;
+    /* Las fotos elegidas eran para el otro registro */
+    FOTOS_SEL['ap-fotos'] = [];
     vAppcc();
     return true;
   }
@@ -172,7 +174,18 @@ function nuevoSubmit(f) {
       vi.focus();
       return true;
     }
-    const ok = apTipo === 'temp' ? (/congel/i.test(pt) ? val <= -18 : val <= 5) : $('ap-ok').checked,
+    const tipo = apTipo,
+      fts = fotosSel('ap-fotos').slice(),
+      btn = f.querySelector('button[type=submit]');
+    if (!fts.length) {
+      msg.textContent = 'Falta la foto: sin ella no se puede enviar.';
+      toast('Falta la foto: sin ella no se puede enviar.');
+      const c = $('ap-fotos');
+      if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return true;
+    }
+    if (btn && btn.disabled) return true;
+    const ok = tipo === 'temp' ? (/congel/i.test(pt) ? val <= -18 : val <= 5) : $('ap-ok').checked,
       quien = $('ap-quien').value.trim();
     if (quien) {
       et.resp = quien;
@@ -182,7 +195,7 @@ function nuevoSubmit(f) {
       id: nuevoId('appcc'),
       fecha: hoy(),
       hora: pad(d.getHours()) + ':' + pad(d.getMinutes()),
-      tipo: apTipo,
+      tipo: tipo,
       punto: pt,
       valor: val,
       ok: ok,
@@ -190,47 +203,57 @@ function nuevoSubmit(f) {
       quien: quien,
       por: miId || '',
     });
-    S.appcc.push(a);
-    guardar('appcc', a, true);
-    const fts = fotosSel('ap-fotos').slice(),
-      btn = f.querySelector('button[type=submit]'),
-      txtBtn = btn ? btn.textContent : '';
-    /* Limpieza: se bloquea el botón hasta que las fotos estén subidas y 5 segundos más,
-       con un aviso claro, para que nadie la suba dos veces */
-    const fin = (r) => {
-      const t =
-        '✓ Limpieza subida' +
-        (r ? (r.ok === 1 ? ' con 1 foto' : ' con ' + r.ok + ' fotos') : '') +
-        (r && r.pendientes ? '. Sin conexión: las fotos se terminarán de subir solas.' : '.');
-      toast(t);
-      if ($('ap-msg')) $('ap-msg').textContent = t;
-      if ($('ap-fotos-msg')) $('ap-fotos-msg').textContent = '';
-      if (btn) btn.textContent = 'Subida ✓';
-      setTimeout(() => {
-        if (btn && btn.isConnected) {
-          btn.disabled = false;
-          btn.textContent = txtBtn;
-        }
-      }, 5000);
-      if (pant === 'appcc') listaAppcc();
+    /* Primero las fotos: el registro solo se envía si al menos una ha quedado guardada.
+       El botón se bloquea mientras tanto para que nadie lo mande dos veces */
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Enviando…';
+    }
+    msg.textContent = 'Subiendo las fotos… no cierres la app.';
+    const suelta = () => {
+      if (btn && btn.isConnected) {
+        btn.disabled = false;
+        btn.textContent = 'Enviar registro';
+      }
     };
-    if (apTipo === 'limpieza' && btn) btn.disabled = true;
-    if (fts.length) {
-      vaciarFotosCampo('ap-fotos');
-      if (btn) btn.textContent = 'Subiendo…';
-      $('ap-fotos-msg').textContent = 'Subiendo 0 de ' + fts.length + (fts.length === 1 ? ' foto…' : ' fotos…');
-      fotosA(a, fts, (h, n) => {
+    fotosA(
+      a,
+      fts,
+      (h, n) => {
         if ($('ap-fotos-msg')) $('ap-fotos-msg').textContent = 'Subiendo ' + h + ' de ' + n + (n === 1 ? ' foto…' : ' fotos…');
-      }).then(fin, () => fin(null));
-    } else if (apTipo === 'limpieza') setTimeout(() => fin(null), 0);
-    apDia = hoy();
-    $('ap-dia').value = apDia;
-    $('ap-punto').value = '';
-    if (vi) vi.value = '';
-    $('ap-nota').value = '';
-    msg.textContent = apTipo === 'limpieza' && fts.length ? 'Subiendo las fotos… no cierres la app.' : ok ? 'Registrado.' : 'Registrado como incidencia: anota qué se hizo para corregirlo.';
-    listaAppcc();
-    $('ap-punto').focus();
+      },
+      true,
+    ).then(
+      (r) => {
+        if (!a.fotos.length) {
+          suelta();
+          if ($('ap-msg')) $('ap-msg').textContent = 'No se ha enviado: la foto no se pudo abrir. Haz otra.';
+          return;
+        }
+        S.appcc.push(a);
+        guardar('appcc', a, true);
+        const t = (ok ? '✓ Registro enviado' : 'Enviado como incidencia: anota qué se hizo para corregirlo') + (r.pendientes ? '. Sin conexión: las fotos se terminarán de subir solas.' : '.');
+        toast(t);
+        apDia = hoy();
+        if (pant !== 'appcc') return;
+        if (apTipo === tipo) {
+          vaciarFotosCampo('ap-fotos');
+          $('ap-punto').value = '';
+          if ($('ap-valor')) $('ap-valor').value = '';
+          $('ap-nota').value = '';
+          $('ap-dia').value = apDia;
+          $('ap-msg').textContent = t;
+          if ($('ap-fotos-msg')) $('ap-fotos-msg').textContent = '';
+        }
+        suelta();
+        listaAppcc();
+        pintaGaleria();
+      },
+      () => {
+        suelta();
+        if ($('ap-msg')) $('ap-msg').textContent = 'No se ha podido enviar. Inténtalo de nuevo.';
+      },
+    );
     return true;
   }
   return false;

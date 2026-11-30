@@ -23,7 +23,7 @@ async function subirFotoLimpieza(reg, k, file) {
   }
   return f;
 }
-async function fotosA(reg, files, alAvanzar) {
+async function fotosA(reg, files, alAvanzar, sinGuardar) {
   let mal = 0,
     hechas = 0;
   const base = reg.fotos.length;
@@ -45,7 +45,7 @@ async function fotosA(reg, files, alAvanzar) {
   res.forEach((f) => {
     if (f) reg.fotos.push(f);
   });
-  guardar('appcc', reg, true);
+  if (!sinGuardar) guardar('appcc', reg, true);
   if (mal) toast(mal === 1 ? 'Una foto no se pudo abrir (en iPhone: Ajustes › Cámara › Formatos › «Más compatible»).' : mal + ' fotos no se pudieron abrir.');
   if (pant === 'appcc') pintaGaleria();
   return { ok: files.length - mal, mal: mal, pendientes: res.filter((f) => f && f.pendiente).length };
@@ -154,14 +154,14 @@ function galeriaHTML() {
 function pintaGaleria() {
   const el = $('lf-gal');
   if (!el) return;
-  const regs = S.appcc.filter((a) => a.tipo === 'limpieza' && a.fotos.some(fotoViva)).sort((a, z) => (z.fecha + z.hora).localeCompare(a.fecha + a.hora)),
+  const regs = S.appcc.filter((a) => a.tipo === apTipo && a.fotos.some(fotoViva)).sort((a, z) => (z.fecha + z.hora).localeCompare(a.fecha + a.hora)),
     porQuien = {};
   regs.forEach((a) => {
     const k = a.quien || nombre(a.por) || 'Sin nombre';
     (porQuien[k] || (porQuien[k] = [])).push(a);
   });
   el.innerHTML =
-    '<div class="acciones" style="justify-content:space-between"><h3>Fotos de limpieza</h3>' +
+    '<div class="acciones" style="justify-content:space-between"><h3>Fotos de ' + APT[apTipo].toLowerCase() + '</h3>' +
     (puede(2)
       ? '<label class="lf-h">Se guardan <select id="lf-horas" aria-label="Horas que se guardan las fotos">' + [12, 24, 36, 48].map((h) => '<option value="' + h + '"' + (h === horasFotos() ? ' selected' : '') + '>' + h + ' h</option>').join('') + '</select></label>'
       : '<span class="hint">Se guardan ' + horasFotos() + ' h</span>') +
@@ -186,7 +186,7 @@ function pintaGaleria() {
               '</div>',
           )
           .join('')
-      : '<p class="hint">Aún no hay fotos. Elige «Limpieza» arriba, escribe la zona y añade las fotos que quieras. Se borran solas a las ' + horasFotos() + ' h.</p>');
+      : '<p class="hint">Aún no hay fotos. Las que envíes se ven aquí y se borran solas a las ' + horasFotos() + ' h; el registro se queda.</p>');
   el.querySelectorAll('img[data-ruta]').forEach(async (im) => {
     const r = im.dataset.ruta;
     try {

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+<title>Club Boom Boom Ciao</title>
+<meta name="description" content="El club de Boom Boom Ciao: alta gratuita en un minuto desde el móvil.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#8F1D17">
+<link rel="stylesheet" href="fuentes.css?v=43">
+<link rel="stylesheet" href="club.css?v=47">
+</head>
+<body>
+<p class="prueba" id="prueba" hidden>PRUEBA · No escriba datos reales de clientes</p>
+
+<header class="portada">
+  <img src="logo-oro.png" alt="Boom Boom Ciao" width="528" height="224">
+  <h1>Esta mesa ya es un poco tuya</h1>
+  <p>Entra en el club: gratis, en un minuto y desde el móvil.</p>
+  <a class="boton" href="#alta">Unirme gratis</a>
+</header>
+
+<main>
+  <section aria-labelledby="t-ventajas">
+    <h2 id="t-ventajas">Lo que te llevas</h2>
+    <ul class="ventajas">
+      <li><b>Bienvenida</b><span>Café o postre invitado al estrenar tu tarjeta.</span></li>
+      <li><b>Sellos</b><span>A la octava visita, invitamos nosotros.</span></li>
+      <li><b>Tu cumpleaños</b><span>Un detalle durante tu mes, si nos dices tu fecha.</span></li>
+      <li><b>Antes que nadie</b><span>Carta nueva y noches especiales, si aceptas nuestros avisos.</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="t-como">
+    <h2 id="t-como">Cómo funciona</h2>
+    <ol class="pasos">
+      <li><b>Escanea el QR</b><span>Está en tu mesa y en nuestras redes.</span></li>
+      <li><b>Dinos tu nombre y correo</b><span>Lo demás es opcional.</span></li>
+      <li><b>Enseña tu tarjeta</b><span>Al pedir la cuenta, desde el móvil.</span></li>
+    </ol>
+  </section>
+
+  <section id="alta" class="alta" aria-live="polite"><p>Cargando…</p></section>
+
+  <section class="pronto">
+    <h2>Pronto: Club Plus</h2>
+    <p>Estamos preparando un nivel con ventajas para quien viene a menudo. Te lo contaremos antes que a nadie; apuntarte gratis no te compromete a pagar nada.</p>
+  </section>
+
+  <section aria-labelledby="t-dudas">
+    <h2 id="t-dudas">Dudas rápidas</h2>
+    <details><summary>¿Cuesta algo?</summary><p>No. El club es gratuito.</p></details>
+    <details><summary>¿Qué datos me pedís?</summary><p>Nombre y correo. El móvil y la fecha de nacimiento son opcionales, y la publicidad solo llega si tú la marcas.</p></details>
+    <details><summary>¿Y si cambio de móvil?</summary><p>Abre el enlace personal que guardaste con tu tarjeta. Si no lo tienes, pide en el restaurante que te la recuperen.</p></details>
+    <details><summary>¿Cómo me doy de baja?</summary><p>Desde tu propia tarjeta, con un toque. Tus datos se borran.</p></details>
+    <details><summary>¿Hay edad mínima?</summary><p>Sí, 18 años.</p></details>
+  </section>
+
+  <footer id="legal"></footer>
+</main>
+<script src="config.js?v=43"></script>
+<script src="supabase.js"></script>
+<script src="qrcode-generator.js?v=46"></script>
+<script src="club.js?v=47"></script>
+</body>
+</html>
