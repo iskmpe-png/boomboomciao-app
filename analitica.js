@@ -29,7 +29,9 @@
         entorno: entorno(),
         version_app: window.BBC_VERSION || null,
         en_linea: navigator.onLine,
-        $process_person_profile: false
+        $process_person_profile: false,
+        // Sin el navegador, PostHog marca la visita como robot y los informes la descartan.
+        $raw_user_agent: navigator.userAgent
       }, props || {})
     });
     // Se envía como text/plain: es un tipo «simple» y no necesita permiso previo (CORS).
