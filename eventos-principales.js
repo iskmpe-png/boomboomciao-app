@@ -396,7 +396,11 @@ V.addEventListener('click', (e) => {
     vInventario();
     scrollTo(0, 0);
   } else if (a === 'ven-exp') abrirVentasExp();
-  else if (a === 'borrar-inv') {
+  else if (a === 'inv-sumar') {
+    if (!confirmar(b, 'Pulsa otra vez')) return;
+    if (sumarInv(b.dataset.id, $('inv-otro').value)) toast('Inventarios sumados');
+    vInventario();
+  } else if (a === 'borrar-inv') {
     if (!confirmar(b, 'Pulsa otra vez')) return;
     borrar('inventarios', b.dataset.id || b.closest('[data-id]').dataset.id);
     invSel = '';

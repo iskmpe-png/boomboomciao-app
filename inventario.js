@@ -238,8 +238,17 @@ function vInventario() {
   listaInv();
   calcInv();
 }
+/* Fila editable de un inventario cerrado: cantidad, unidad y precio se pueden corregir */
+function filaEdit(x, i) {
+  const u = uni(x.unidad);
+  return (
+    '<tr data-il="' + i + '"><td>' + esc(x.nombre) + '</td><td><div class="q"><input class="num" data-il="cantidad" type="text" inputmode="decimal" aria-label="Cantidad de ' + esc(x.nombre) + '" value="' + esc(show(x.cantidad)) + '"> ' +
+    '<select data-il="unidad" aria-label="Unidad de ' + esc(x.nombre) + '">' + ['kg', 'l', 'ud'].map((k) => '<option value="' + k + '"' + (k === u ? ' selected' : '') + '>' + UDI[k] + '</option>').join('') + '</select></div></td>' +
+    '<td><input class="num" data-il="precio" type="text" inputmode="decimal" aria-label="Precio de ' + esc(x.nombre) + '" value="' + esc(show(x.precio)) + '"></td><td data-out="vl">' + fEur.format(x.cantidad * x.precio) + '</td></tr>'
+  );
+}
 /* Una tabla por proveedor */
-function tablasInv(lineas) {
+function tablasInv(lineas, edit) {
   const g = {};
   lineas.forEach((l) => (g[l.proveedor || 'Sin proveedor'] = g[l.proveedor || 'Sin proveedor'] || []).push(l));
   return Object.keys(g)
@@ -248,7 +257,7 @@ function tablasInv(lineas) {
       const l = g[k].slice().sort((a, z) => a.nombre.localeCompare(z.nombre, 'es'));
       return (
         '<section class="card"><h3>' + esc(k) + ' <small class="hint">' + fEur.format(valorDe(l)) + '</small></h3><div class="tabla"><table class="nivel"><thead><tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Valor</th></tr></thead><tbody>' +
-        l.map((x) => '<tr><td>' + esc(x.nombre) + '</td><td>' + fNum(x.cantidad, 3) + ' ' + UDI[uni(x.unidad)] + '</td><td>' + fEur.format(x.precio) + '</td><td>' + fEur.format(x.cantidad * x.precio) + '</td></tr>').join('') +
+        l.map((x) => (edit ? filaEdit(x, lineas.indexOf(x)) : '<tr><td>' + esc(x.nombre) + '</td><td>' + fNum(x.cantidad, 3) + ' ' + UDI[uni(x.unidad)] + '</td><td>' + fEur.format(x.precio) + '</td><td>' + fEur.format(x.cantidad * x.precio) + '</td></tr>')).join('') +
         '</tbody></table></div></section>'
       );
     })
@@ -282,12 +291,53 @@ function vInvDetalle(c, seg) {
   $('vista').innerHTML =
     '<div class="bar">' + seg + '<button class="btn" type="button" data-act="inv-ver" data-id="">← Historial</button><span class="grow"></span>' + expHTML() + '</div>' +
     '<section class="card"><h2>Inventario de ' + ZONATXT[c.area] + ' del ' + esc(fFecha(c.fecha)) + '</h2><p class="hint">' + esc(PER[c.periodo]) + ' · ' + c.lineas.length + ' productos' + (nombre(c.por) ? ' · cerró ' + esc(nombre(c.por)) : '') + '</p>' +
-    '<div class="kpis"><div class="kpi"><span class="lbl">Valor del stock</span><b>' + fEur.format(c.total) + '</b></div>' +
+    '<div class="kpis"><div class="kpi"><span class="lbl">Valor del stock</span><b id="inv-d-total">' + fEur.format(c.total) + '</b></div>' +
     (ant ? '<div class="kpi"><span class="lbl">Frente al ' + esc(fFecha(ant.fecha)) + '</span><b>' + (c.total >= ant.total ? '+' : '') + fEur.format(c.total - ant.total) + '</b></div>' : '') + '</div></section>' +
-    tablasInv(c.lineas) +
+    (puede(2) ? '<section class="card"><p class="hint">Puede corregir cantidad, unidad y precio de cada línea; el valor se recalcula solo.</p></section>' : '') +
+    tablasInv(c.lineas, puede(2)) +
+    (puede(2) ? sumarHTML(c) : '') +
     (puede(2) ? '<div class="acciones"><button class="btn small peligro" type="button" data-act="borrar-inv" data-id="' + esc(c.id) + '">Eliminar este inventario</button></div>' : '');
 }
+/* Sumar a un inventario cerrado las líneas de otro de la misma zona (el otro desaparece del historial) */
+function sumarHTML(c) {
+  const o = cerradosZona(c.area).filter((x) => x.id !== c.id);
+  if (!o.length) return '';
+  return (
+    '<section class="card"><h3>Sumar otro inventario</h3><p class="hint">Junta las líneas de otro conteo de ' + ZONATXT[c.area] + ' en este (mismo producto y unidad se suman) y el otro se quita del historial.</p>' +
+    '<div class="field"><label for="inv-otro">Inventario a sumar</label><select id="inv-otro">' + o.map((x) => '<option value="' + esc(x.id) + '">' + esc(fFecha(x.fecha) + ' · ' + x.lineas.length + ' prod. · ' + fEur.format(x.total)) + '</option>').join('') + '</select></div>' +
+    '<div class="acciones"><button class="btn" type="button" data-act="inv-sumar" data-id="' + esc(c.id) + '">Sumar a este inventario</button></div></section>'
+  );
+}
+function sumarInv(id, otroId) {
+  const c = S.inventarios.find((x) => x.id === id),
+    o = S.inventarios.find((x) => x.id === otroId);
+  if (!c || !o || c === o || !c.cerrado || !o.cerrado || c.area !== o.area) return false;
+  o.lineas.forEach((l) => {
+    const m = c.lineas.find((x) => x.productoId === l.productoId && uni(x.unidad) === uni(l.unidad));
+    if (m) m.cantidad = r3(m.cantidad + l.cantidad);
+    else c.lineas.push(Object.assign({}, l));
+  });
+  c.total = Math.round(valorDe(c.lineas) * 100) / 100;
+  guardar('inventarios', c, true);
+  borrar('inventarios', o.id);
+  return true;
+}
+function inputLineaInv(t) {
+  const f = t.closest('tr[data-il]'),
+    c = S.inventarios.find((x) => x.id === invSel);
+  if (!f || !c || !c.cerrado || !puede(2)) return;
+  const l = c.lineas[Number(f.dataset.il)];
+  if (!l) return;
+  if (t.dataset.il === 'cantidad') l.cantidad = Math.max(0, parse(t.value) || 0);
+  else if (t.dataset.il === 'precio') l.precio = Math.max(0, parse(t.value) || 0);
+  else if (t.dataset.il === 'unidad') l.unidad = uni(t.value);
+  q(f, '[data-out="vl"]').textContent = fEur.format(l.cantidad * l.precio);
+  c.total = Math.round(valorDe(c.lineas) * 100) / 100;
+  if ($('inv-d-total')) $('inv-d-total').textContent = fEur.format(c.total);
+  guardar('inventarios', c);
+}
 function inputInventario(e) {
+  if (e.target.dataset.il) return inputLineaInv(e.target);
   const t = e.target,
     f = t.closest('.invrow');
   if (!f || t.dataset.c !== 'cantidad') return;

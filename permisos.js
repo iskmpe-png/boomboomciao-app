@@ -69,6 +69,7 @@ const ACT2 = new Set([
   'ev-quitar',
   'ev-borrar',
   'borrar-inv',
+  'inv-sumar',
   'borrar-merma',
   'co-borrar',
   'ap-borrar',
