@@ -361,6 +361,10 @@ V.addEventListener('click', (e) => {
     /* Desde el general se entra a contar en la zona, como si se eligiera arriba */
     $('area-sel').value = b.dataset.v;
     $('area-sel').dispatchEvent(new Event('change'));
+  } else if (a === 'revisar-inv-pegado') {
+    revisarInventarioPegado();
+  } else if (a === 'confirmar-inv-pegado') {
+    confirmarInventarioPegado();
   } else if (a === 'sumar-inv') {
     const r = leerDictado($('inv-dictado').value, nombresInv());
     if (r.ok.length && area) {

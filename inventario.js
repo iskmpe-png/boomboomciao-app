@@ -234,10 +234,123 @@ function vInventario() {
     esc(proximo()) +
     '</p>' +
     dictadoHTML('inv-dictado', 'sumar-inv', 'Cada dictado se suma a lo que ya llevas contado.') +
+    panelInventarioPegado() +
     '<div class="rows" id="lista-inv"></div></section>';
   listaInv();
   calcInv();
 }
+
+/* El texto pegado se revisa antes de modificar el catálogo o el inventario. */
+const aliasInventario = [
+  [/^salsa (?:de )?(?:yogur|yogurt|yoghurt)$/, /^(?:satsiki|tzatziki)$/],
+  [/^(?:paquetes? de )?focaccia$/, /^saltimboc(?:a|ca|as|cas)$/],
+];
+
+function leerInventarioPegado(texto, productos) {
+  const medida = '([0-9]+(?:[.,][0-9]+)?)\\s*' + RU.replace('uds?', 'unds?|uds?') + '\\b';
+  return texto.split(/\r?\n|;|,(?!\d)/).map(linea => linea.trim()).filter(Boolean).map(original => {
+    const limpia = original.replace(/^\s*(?:[-*•]\s*|\d+[.)]\s+)/, '').replace(/\*/g, '').trim();
+    const precio = /(?:^|\s)(\d+(?:[.,]\d+)?)\s*€\s*$/.exec(limpia);
+    const linea = precio ? limpia.slice(0, precio.index).trim() : limpia;
+    const total = new RegExp('\\(\\s*' + medida + '\\s*\\)', 'i').exec(linea);
+    const sinTotal = total ? linea.replace(total[0], '').trim() : linea;
+    const medidas = Array.from(sinTotal.matchAll(new RegExp(medida, 'gi')));
+    const medidaUnica = medidas.length === 1 ? medidas[0] : null;
+    const paquete = /^\d+(?:[.,]\d+)?\s*(?:paquetes?|cajas?|bolsas?)\s+de\s+/i;
+    const simple = /^(\d+(?:[.,]\d+)?)\s+/.exec(sinTotal) || /\s+(\d+(?:[.,]\d+)?)$/.exec(sinTotal);
+    const dato = total || medidaUnica || (!medidas.length && !paquete.test(sinTotal) ? simple : null);
+    let nombre = total ? sinTotal.replace(paquete, '') : dato ? sinTotal.replace(dato[0], ' ') : sinTotal.replace(paquete, '');
+    nombre = nombre.replace(/^\s*de\s+|^\s*[:=-]+|[:=-]+\s*$/gi, '').trim();
+    const clave = norm(nombre);
+    const exactos = productos.filter(p => norm(p.nombre) === clave);
+    const alias = aliasInventario.find(([origen]) => origen.test(clave));
+    const candidatos = exactos.length || !alias ? exactos : productos.filter(p => alias[1].test(norm(p.nombre)));
+    const unidad = dato?.[2] ? claseU(dato[2].toLowerCase()) : '';
+    return { original, nombre, precio: precio?.[1] || '', cantidad: dato?.[1] || '', unidad, producto: candidatos.length === 1 ? candidatos[0] : null };
+  });
+}
+
+function panelInventarioPegado() {
+  return '<details><summary>Pegar inventario</summary><div class="col">' +
+    '<label for="inv-pegado">Texto del inventario</label><textarea id="inv-pegado" rows="4" placeholder="Una línea por producto"></textarea>' +
+    '<div><button class="btn small" type="button" data-act="revisar-inv-pegado">Revisar líneas</button></div>' +
+    '<div id="inv-pegado-msg" aria-live="polite"></div><div id="inv-pegado-revision"></div></div></details>';
+}
+
+function revisarInventarioPegado() {
+  const inventario = abierto(false);
+  const productos = ordenados(contables().filter(p => deZona(p, inventario)));
+  const filas = leerInventarioPegado($('inv-pegado').value, productos);
+  $('inv-pegado-msg').textContent = filas.length ? 'Revise las sugerencias y complete las líneas pendientes.' : 'Pegue el texto primero.';
+  const opcionesUnidad = [['', 'Unidad del catálogo'], ['ud', 'ud'], ['kg', 'kg'], ['g', 'g'], ['l', 'l'], ['ml', 'ml']];
+  const html = filas.map(fila => {
+    const opciones = productos.map(p => '<option value="' + esc(p.id) + '"' +
+      (p.id === fila.producto?.id ? ' selected' : '') + '>' + esc(p.nombre + ' · ' + (p.proveedor || UDI[p.unidad])) + '</option>').join('');
+    return '<fieldset class="card col" data-inv-pegado-fila><legend>' + esc(fila.original) + '</legend>' +
+      '<label>Producto <select data-campo="producto"><option value="">Seleccione un producto</option>' +
+      opciones + (puede(2) ? '<option value="nuevo">Crear producto en Precios</option>' : '') +
+      '<option value="omitir">Omitir esta línea</option></select></label>' +
+      '<label>Cantidad <input data-campo="cantidad" inputmode="decimal" value="' + esc(fila.cantidad) + '"></label>' +
+      '<label>Unidad <select data-campo="unidad">' + opcionesUnidad.map(([id, texto]) =>
+        '<option value="' + id + '"' + (fila.unidad === id ? ' selected' : '') + '>' + texto + '</option>').join('') +
+      '</select></label>' + (puede(2) ? '<details><summary>Datos para crear un producto</summary>' +
+        '<label>Nombre <input data-campo="nombre" value="' + esc(fila.nombre) + '"></label>' +
+        '<label>Precio por kg, litro o unidad (€) <input data-campo="precio" inputmode="decimal" value="' + esc(fila.precio) + '"></label></details>' : '') + '</fieldset>';
+  }).join('');
+  $('inv-pegado-revision').dataset.texto = $('inv-pegado').value;
+  $('inv-pegado-revision').innerHTML = filas.length ? html +
+    '<button class="btn primary" type="button" data-act="confirmar-inv-pegado">Sumar líneas revisadas</button>' : '';
+}
+
+function confirmarInventarioPegado() {
+  if (!area) return;
+  const panel = $('inv-pegado-revision');
+  const aviso = $('inv-pegado-msg');
+  if (panel.dataset.texto !== $('inv-pegado').value) { aviso.textContent = 'El texto cambió. Vuelva a revisar las líneas.'; return; }
+  const filas = Array.from(panel.querySelectorAll('[data-inv-pegado-fila]'));
+  const pendientes = [];
+  const nombresNuevos = new Set();
+  for (const [indice, fila] of filas.entries()) {
+    const leer = campo => fila.querySelector('[data-campo="' + campo + '"]')?.value.trim() || '';
+    const error = texto => { aviso.textContent = 'Línea ' + (indice + 1) + '. ' + texto; };
+    const id = leer('producto');
+    if (id === 'omitir') continue;
+    const cantidad = Number(leer('cantidad').replace(',', '.'));
+    if (!Number.isFinite(cantidad) || cantidad <= 0) return error('Indique una cantidad mayor que cero.');
+    const unidad = leer('unidad');
+    const base = unidad === 'g' ? 'kg' : unidad === 'ml' ? 'l' : unidad;
+    const cantidadBase = unidad === 'g' || unidad === 'ml' ? cantidad / 1000 : cantidad;
+    if (r3(cantidadBase) <= 0) return error('La cantidad es demasiado pequeña para este inventario.');
+    if (id === 'nuevo' && puede(2)) {
+      const nombre = leer('nombre');
+      const precioTexto = leer('precio');
+      const precio = Number(precioTexto.replace(',', '.'));
+      const clave = norm(nombre);
+      if (!clave || !base || !precioTexto || !Number.isFinite(precio) || precio < 0) return error('Complete nombre, unidad y precio del producto nuevo.');
+      if (contables().some(p => norm(p.nombre) === clave) || nombresNuevos.has(clave)) return error('Ese producto ya existe o aparece dos veces como nuevo.');
+      nombresNuevos.add(clave);
+      pendientes.push({ nombre, precio, base, cantidadBase });
+    } else {
+      const p = contable(id);
+      if (!p || !deZona(p, abierto(false))) return error('Seleccione un producto del catálogo o marque la línea para omitir.');
+      if (base && p.unidad !== base) return error('La unidad indicada no coincide con la del catálogo.');
+      pendientes.push({ p, cantidadBase });
+    }
+  }
+  if (!pendientes.length) { aviso.textContent = 'No hay líneas para sumar.'; return; }
+  const inventario = abierto(true);
+  for (const linea of pendientes) {
+    const p = linea.p || crearProd(linea.nombre, '', linea.precio, linea.base, area);
+    inventario.cantidades[p.id] = r3((Number(inventario.cantidades[p.id]) || 0) + linea.cantidadBase);
+  }
+  guardar('inventarios', inventario, true);
+  panel.innerHTML = '';
+  $('inv-pegado').value = '';
+  aviso.textContent = pendientes.length + ' líneas sumadas.';
+  listaInv();
+  calcInv();
+}
+
 /* Fila editable de un inventario cerrado: cantidad, unidad y precio se pueden corregir */
 function filaEdit(x, i) {
   const u = uni(x.unidad);
