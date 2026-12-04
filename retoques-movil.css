@@ -872,8 +872,8 @@ details.compra > summary .n b {
   padding-right: 6px;
   font-size: 0.95rem;
 }
-.tu-tabla tr.hoy th,
-.tu-tabla tr.hoy td {
+.tu-tabla tr.es-hoy th,
+.tu-tabla tr.es-hoy td {
   background: var(--accent-soft);
 }
 .turno .destinos {
@@ -1021,7 +1021,7 @@ details.compra > summary .n b {
 .hoja-l .tu-tabla tbody tr:nth-child(even) td {
   background: #f5f5f5;
 }
-.hoja-l .tu-tabla tbody tr.hoy th {
+.hoja-l .tu-tabla tbody tr.es-hoy th {
   box-shadow: inset 4px 0 0 #00b050;
 }
 .hoja-l .tu-tabla td input {

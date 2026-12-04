@@ -114,7 +114,7 @@ function filaHTML(f, k, lun) {
     '<table class="tu-tabla"><thead><tr><th>DÍA</th><th>AM</th><th>PM</th></tr></thead><tbody>' +
     ORDEN_SEMANA.map(
       (d) =>
-        '<tr' + (d === hoyD ? ' class="hoy"' : '') + '><th scope="row">' + DIAS_LARGOS[d].charAt(0).toUpperCase() + DIAS_LARGOS[d].slice(1) + '<small>' + new Date(masDias(lun, (d + 6) % 7) + 'T12:00:00').getDate() + '</small></th>' +
+        '<tr' + (d === hoyD ? ' class="es-hoy"' : '') + '><th scope="row">' + DIAS_LARGOS[d].charAt(0).toUpperCase() + DIAS_LARGOS[d].slice(1) + '<small>' + new Date(masDias(lun, (d + 6) % 7) + 'T12:00:00').getDate() + '</small></th>' +
         ['am', 'pm']
           .map((fr) => '<td><input type="text" list="dl-equipo" autocomplete="off" aria-label="' + DIAS_LARGOS[d] + ' ' + (fr === 'am' ? 'mañana' : 'tarde') + '" data-td="' + fr + '" data-d="' + d + '" value="' + esc(f[fr][d] || '') + '"></td>')
           .join('') +
