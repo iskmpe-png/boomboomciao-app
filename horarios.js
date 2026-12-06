@@ -318,7 +318,8 @@ const horasNum = (v) => {
 /* Un tramo puede llegar como ["8:00","15:30"] o como «8:00-15:30» */
 function tramoLeido(t) {
   if (typeof t === 'string') {
-    const m = t.match(/(\d{1,2}(?:[:.h]\d{2})?)\s*(?:-|–|—|a|hasta)\s*(\d{1,2}(?:[:.h]\d{2})?)/i);
+    /* «8:00-15:30», «8-15:30», «8/15:30», «8 a 15:30», «8:00 15:30» (sin separador exige un espacio) */
+    const m = t.match(/(\d{1,2}(?:[:.h]\d{2})?)(?:\s*(?:-|–|—|\/|a|hasta)\s*|\s+)(\d{1,2}(?:[:.h]\d{2})?)/i);
     t = m ? [m[1], m[2]] : [];
   }
   return [horaLimpia(t && t[0]), horaLimpia(t && t[1])];
@@ -328,11 +329,16 @@ function normalizaLectura(r) {
     .map((p) => {
       const dias = DIA_LARGO.map(() => []),
         cambio = DIA_LARGO.map(() => false);
-      Object.keys((p && p.dias) || {}).forEach((k) => {
-        const i = DIA_LARGO.findIndex((d) => norm(d) === norm(k));
+      /* Los días pueden venir como objeto (lunes, lun, mié…) o como lista de 7 (de lunes a domingo) */
+      const crudo = (p && p.dias) || {},
+        entradas = Array.isArray(crudo) ? crudo.map((v, i) => [DIA_LARGO[i], v]) : Object.keys(crudo).map((k) => [k, crudo[k]]);
+      entradas.forEach(([k, v]) => {
+        const nk = norm(k).replace(/[^a-z]/g, ''),
+          i = nk.length === 1 ? 'lmxjvsd'.indexOf(nk) : DIA_LARGO.findIndex((d) => nk.length >= 3 && norm(d).startsWith(nk.slice(0, 3)));
         if (i < 0) return;
-        const v = p.dias[k],
-          lista = Array.isArray(v) ? v : v && Array.isArray(v.tramos) ? v.tramos : [];
+        let lista = Array.isArray(v) ? v : v && Array.isArray(v.tramos) ? v.tramos : typeof v === 'string' ? [v] : [];
+        /* un tramo plano ["8:00","15:30"] es un solo tramo */
+        if (lista.length === 2 && lista.every((x) => typeof x === 'string' && /^\s*\d{1,2}(?:[:.h]\d{2})?\s*h?\s*$/i.test(x))) lista = [lista];
         if (v && !Array.isArray(v) && v.cambio === true) cambio[i] = true;
         lista.slice(0, 3).forEach((t) => {
           const [a, z] = tramoLeido(t);
@@ -379,10 +385,13 @@ async function pasarAlFichaje(file, lun) {
   if (location.hash !== '#fichar-plan') location.hash = '#fichar-plan';
   else pintaHorarios();
   try {
-    const d = await leerDocumento(file, 2800),
+    const d = await leerDocumento(file, 3200),
       textos = d.textos.map((t) => t.slice(0, 12000)),
-      r = await sAPI.json(PROMPT_HORAS + (textos.length ? '\nHORARIO (las columnas van separadas por ;):\n' + textos.join('\n').slice(0, 14000) : '\nLee la foto adjunta.'), { images: d.imagenes.slice(0, 4), cache: false }),
+      r = await sAPI.json(PROMPT_HORAS + (textos.length ? '\nHORARIO (las columnas van separadas por ;):\n' + textos.join('\n').slice(0, 14000) : '\nLee la foto adjunta.'), { images: d.imagenes.slice(0, 4), cache: false, nivel: 'alto' }),
       personas = normalizaLectura(r);
+    if (!personas.some((p) => p.dias.some((x) => x.length))) {
+      console.error('Lector de horarios: sin horas. Personas leídas: ' + personas.length + '. Respuesta de la IA:', JSON.stringify(r).slice(0, 3000));
+    }
     if (!personas.some((p) => p.dias.some((x) => x.length))) throw Object.assign(new Error('x'), { msgIA: 'No he encontrado horas en la hoja. Prueba con una foto más nítida, con el Excel, o pon las horas a mano.' });
     const desde = semanaLeida(r, HO.sem),
       cerca = desde && Math.abs(Date.parse(desde) - Date.parse(HO.sem)) < 22 * 864e5,
