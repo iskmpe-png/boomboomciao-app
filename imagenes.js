@@ -133,10 +133,16 @@ function elegirArchivos(accept, multiple) {
 /* Campo de fotos reutilizable: se van juntando (cámara o galería) y se ven antes de subirlas */
 const FOTOS_SEL = {};
 const fotosSel = (id) => FOTOS_SEL[id] || [];
-function fotosCampoHTML(id, etiqueta) {
+/* Vídeos (solo en los campos que lo piden): hasta VIDEOS_MAX por registro y VIDEO_MAX_MB cada uno.
+   No se recodifican: se suben tal cual los hace el móvil, así que el tope evita subidas enormes. */
+const VIDEO_MAX_MB = 40,
+  VIDEOS_MAX = 3;
+const esVideoArch = (f) => /^video\//.test(f.type || '') || (!f.type && /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name || ''));
+function fotosCampoHTML(id, etiqueta, conVideo) {
   return (
-    '<div class="field wide fotos-campo" id="' + id + '"><span class="lbl">' + esc(etiqueta) + '</span>' +
-    '<div class="fc-l" data-fc-l></div><div class="acciones"><button type="button" class="btn" data-act="fc-add" data-fc="' + id + '">＋ Añadir fotos</button></div>' +
+    '<div class="field wide fotos-campo" id="' + id + '"' + (conVideo ? ' data-video="1"' : '') + '><span class="lbl">' + esc(etiqueta) + '</span>' +
+    '<div class="fc-l" data-fc-l></div><div class="acciones"><button type="button" class="btn" data-act="fc-add" data-fc="' + id + '">＋ Añadir fotos</button>' +
+    (conVideo ? '<button type="button" class="btn" data-act="fc-add-video" data-fc="' + id + '">＋ Añadir vídeo</button>' : '') + '</div>' +
     '<span class="hint" id="' + id + '-msg" aria-live="polite"></span></div>'
   );
 }
@@ -145,24 +151,47 @@ function pintaFotosCampo(id) {
   if (!o) return;
   const l = fotosSel(id),
     box = o.querySelector('[data-fc-l]');
-  box.querySelectorAll('img').forEach((im) => URL.revokeObjectURL(im.src));
+  box.querySelectorAll('img,video').forEach((im) => URL.revokeObjectURL(im.src.replace(/#.*$/, '')));
   box.innerHTML = l
-    .map((f, k) => '<span class="fc-f"><img src="' + URL.createObjectURL(f) + '" alt="Foto ' + (k + 1) + ' elegida"><button type="button" class="fc-x" data-act="fc-quitar" data-fc="' + id + '" data-k="' + k + '" aria-label="Quitar la foto ' + (k + 1) + '">✕</button></span>')
+    .map((f, k) => '<span class="fc-f' + (esVideoArch(f) ? ' fc-v' : '') + '">' + (esVideoArch(f) ? '<video src="' + URL.createObjectURL(f) + '#t=0.1" muted playsinline preload="metadata" aria-label="Vista previa del vídeo ' + (k + 1) + '"></video><span class="fc-play" aria-hidden="true">▶</span>' : '<img src="' + URL.createObjectURL(f) + '" alt="Foto ' + (k + 1) + ' elegida">') + '<button type="button" class="fc-x" data-act="fc-quitar" data-fc="' + id + '" data-k="' + k + '" aria-label="Quitar ' + (esVideoArch(f) ? 'el vídeo ' : 'la foto ') + (k + 1) + '">✕</button></span>')
     .join('');
-  const m = $(id + '-msg');
-  if (m) m.textContent = l.length ? (l.length === 1 ? '1 foto elegida' : l.length + ' fotos elegidas') : '';
+  const m = $(id + '-msg'),
+    nv = l.filter(esVideoArch).length,
+    nf = l.length - nv;
+  if (m) m.textContent = l.length ? [nf ? (nf === 1 ? '1 foto' : nf + ' fotos') : '', nv ? (nv === 1 ? '1 vídeo' : nv + ' vídeos') : ''].filter(Boolean).join(' y ') + (l.length === 1 ? (nv ? ' elegido' : ' elegida') : nv && !nf ? ' elegidos' : ' elegidas') : '';
 }
 function vaciarFotosCampo(id) {
   FOTOS_SEL[id] = [];
   pintaFotosCampo(id);
 }
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-act="fc-add"],[data-act="fc-quitar"]');
+  const b = e.target.closest('[data-act="fc-add"],[data-act="fc-quitar"],[data-act="fc-add-video"]');
   if (!b) return;
   const id = b.dataset.fc;
   if (b.dataset.act === 'fc-quitar') {
     fotosSel(id).splice(+b.dataset.k, 1);
     pintaFotosCampo(id);
+    return;
+  }
+  if (b.dataset.act === 'fc-add-video') {
+    pedirArchivo('video/*', true).then((l) => {
+      const m = $(id + '-msg'),
+        ya = fotosSel(id).filter(esVideoArch).length,
+        buenos = [];
+      let aviso = '';
+      l.filter(esVideoArch).forEach((f) => {
+        if (f.size > VIDEO_MAX_MB * 1048576) aviso = '«' + f.name + '» pesa ' + Math.round(f.size / 1048576) + ' MB y el máximo es ' + VIDEO_MAX_MB + ' MB: grábalo más corto o en menor calidad.';
+        else if (ya + buenos.length >= VIDEOS_MAX) aviso = 'Máximo ' + VIDEOS_MAX + ' vídeos por registro.';
+        else buenos.push(f);
+      });
+      if (l.length && !l.some(esVideoArch)) aviso = 'Ese archivo no es un vídeo.';
+      FOTOS_SEL[id] = fotosSel(id).concat(buenos).slice(0, 30);
+      pintaFotosCampo(id);
+      if (aviso) {
+        if (m) m.textContent = aviso;
+        toast(aviso);
+      }
+    });
     return;
   }
   elegirArchivos('image/*', true).then((l) => {

@@ -179,8 +179,9 @@ function nuevoSubmit(f) {
       fts = fotosSel('ap-fotos').slice(),
       btn = f.querySelector('button[type=submit]');
     if (!fts.length) {
-      msg.textContent = 'Falta la foto: sin ella no se puede enviar.';
-      toast('Falta la foto: sin ella no se puede enviar.');
+      const falta = tipo === 'limpieza' ? 'Falta la foto o el vídeo: sin ellos no se puede enviar.' : 'Falta la foto: sin ella no se puede enviar.';
+      msg.textContent = falta;
+      toast(falta);
       const c = $('ap-fotos');
       if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return true;
@@ -211,7 +212,7 @@ function nuevoSubmit(f) {
       btn.disabled = true;
       btn.textContent = 'Enviando…';
     }
-    msg.textContent = 'Subiendo las fotos… no cierres la app.';
+    msg.textContent = fts.some(esVideoArch) ? 'Subiendo fotos y vídeos… puede tardar, no cierres la app.' : 'Subiendo las fotos… no cierres la app.';
     const suelta = () => {
       if (btn && btn.isConnected) {
         btn.disabled = false;
@@ -222,14 +223,14 @@ function nuevoSubmit(f) {
       a,
       fts,
       (h, n) => {
-        if ($('ap-fotos-msg')) $('ap-fotos-msg').textContent = 'Subiendo ' + h + ' de ' + n + (n === 1 ? ' foto…' : ' fotos…');
+        if ($('ap-fotos-msg')) $('ap-fotos-msg').textContent = 'Subiendo ' + h + ' de ' + n + (fts.some(esVideoArch) ? (n === 1 ? ' archivo…' : ' archivos…') : n === 1 ? ' foto…' : ' fotos…');
       },
       true,
     ).then(
       (r) => {
         if (!a.fotos.length) {
           suelta();
-          if ($('ap-msg')) $('ap-msg').textContent = 'No se ha enviado: la foto no se pudo abrir. Haz otra.';
+          if ($('ap-msg')) $('ap-msg').textContent = fts.some(esVideoArch) ? 'No se ha enviado: no se pudo subir ningún archivo. Prueba con otra foto o un vídeo más corto.' : 'No se ha enviado: la foto no se pudo abrir. Haz otra.';
           return;
         }
         S.appcc.push(a);

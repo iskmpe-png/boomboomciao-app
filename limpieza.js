@@ -6,18 +6,37 @@ const LIMP = 'limpieza';
 const horasFotos = () => S.ajustes.horasFotos || 24;
 const fotoViva = (f) => Date.now() - (Date.parse(f.subido) || 0) < horasFotos() * 36e5;
 const urlsLimp = new Map();
+/* Vídeo: se sube tal cual (no se recodifica). Tipo y extensión salen del propio archivo */
+const MIME_VIDEO = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', '3gp': 'video/3gpp' };
+const extVideo = (file) => {
+  const e = (String(file.name || '').split('.').pop() || '').toLowerCase();
+  if (MIME_VIDEO[e]) return e;
+  return /quicktime/.test(file.type) ? 'mov' : /webm/.test(file.type) ? 'webm' : /3gpp/.test(file.type) ? '3gp' : 'mp4';
+};
+/* El almacén puede rechazar el vídeo por tipo o por tamaño: eso no se reintenta, se avisa */
+const rechazoVideo = (e) => /mime|size|too large|payload|413|415|unsupported|not allowed|invalid/i.test(((e && e.message) || '') + ' ' + ((e && (e.statusCode || e.status)) || ''));
+const esVideoReg = (f) => !!f && f.tipo === 'video';
 async function subirFotoLimpieza(reg, k, file) {
-  const blob = await reducir(file, 1400),
-    ruta = (rid || 'local') + '/' + reg.fecha + '/' + reg.id + '-' + k + '-' + Date.now().toString(36) + '.jpg',
+  const video = esVideoArch(file);
+  if (video && file.size > VIDEO_MAX_MB * 1048576) throw Object.assign(new Error('grande'), { avisoV: 'El vídeo pesa más de ' + VIDEO_MAX_MB + ' MB: grábalo más corto.' });
+  const ext = video ? extVideo(file) : 'jpg',
+    mime = video ? MIME_VIDEO[ext] : 'image/jpeg',
+    blob = video ? file : await reducir(file, 1400),
+    ruta = (rid || 'local') + '/' + reg.fecha + '/' + reg.id + '-' + k + '-' + Date.now().toString(36) + '.' + ext,
     f = { ruta: ruta, tam: blob.size, subido: new Date().toISOString() };
+  if (video) {
+    f.tipo = 'video';
+    f.mime = mime;
+  }
   if (!enNube()) {
     await idb.set('limp:' + ruta, blob);
     return f;
   }
   try {
-    const r = await sb.storage.from(LIMP).upload(ruta, blob, { contentType: 'image/jpeg', upsert: true });
+    const r = await sb.storage.from(LIMP).upload(ruta, blob, { contentType: mime, upsert: true });
     if (r.error) throw r.error;
   } catch (e) {
+    if (video && !sinRed && rechazoVideo(e)) throw Object.assign(new Error('rechazado'), { avisoV: 'El servidor no ha aceptado el vídeo (tipo o tamaño). Prueba con uno más corto o envía fotos.' });
     await idb.set('limpend:' + ruta, blob);
     f.pendiente = true;
   }
@@ -25,7 +44,8 @@ async function subirFotoLimpieza(reg, k, file) {
 }
 async function fotosA(reg, files, alAvanzar, sinGuardar) {
   let mal = 0,
-    hechas = 0;
+    hechas = 0,
+    avisoV = '';
   const base = reg.fotos.length;
   const res = await enParalelo(
     files,
@@ -37,6 +57,7 @@ async function fotosA(reg, files, alAvanzar, sinGuardar) {
         return f;
       } catch (e) {
         mal++;
+        if (e && e.avisoV) avisoV = e.avisoV;
         return null;
       }
     },
@@ -46,7 +67,8 @@ async function fotosA(reg, files, alAvanzar, sinGuardar) {
     if (f) reg.fotos.push(f);
   });
   if (!sinGuardar) guardar('appcc', reg, true);
-  if (mal) toast(mal === 1 ? 'Una foto no se pudo abrir (en iPhone: Ajustes › Cámara › Formatos › «Más compatible»).' : mal + ' fotos no se pudieron abrir.');
+  if (avisoV) toast(avisoV);
+  else if (mal) toast(mal === 1 ? 'Una foto no se pudo abrir (en iPhone: Ajustes › Cámara › Formatos › «Más compatible»).' : mal + ' fotos no se pudieron abrir.');
   if (pant === 'appcc') pintaGaleria();
   return { ok: files.length - mal, mal: mal, pendientes: res.filter((f) => f && f.pendiente).length };
 }
@@ -67,7 +89,7 @@ async function subirLimpPend() {
       if (!f.pendiente) continue;
       const b = await idb.get('limpend:' + f.ruta);
       if (b) {
-        const r = await sb.storage.from(LIMP).upload(f.ruta, b, { contentType: 'image/jpeg', upsert: true });
+        const r = await sb.storage.from(LIMP).upload(f.ruta, b, { contentType: f.mime || 'image/jpeg', upsert: true });
         if (r.error) continue;
         await idb.del('limpend:' + f.ruta);
       }
@@ -134,10 +156,11 @@ function limpiezaHoyHTML() {
           .filter((fr) => f[fr][d])
           .map((fr) => {
             const h = hecho(f[fr][d]),
-              nf = suma(h, (a) => a.fotos.length + a.fotosBorradas);
+              nf = suma(h, (a) => a.fotos.length + a.fotosBorradas),
+              hayV = h.some((a) => a.fotos.some(esVideoReg));
             return (
               '<div class="row"><span class="n"><b>' + esc(f.tarea) + '</b><span>' + (fr === 'am' ? 'Mañana' : 'Tarde') + ' · ' + esc(f[fr][d]) + '</span></span><span class="d">' +
-              (h.length ? '<span class="pill ok">Hecho' + (nf ? ' · ' + nf + (nf === 1 ? ' foto' : ' fotos') : '') + '</span>' : '<span class="pill warn">Pendiente</span>') +
+              (h.length ? '<span class="pill ok">Hecho' + (nf ? ' · ' + nf + (hayV ? (nf === 1 ? ' archivo' : ' archivos') : nf === 1 ? ' foto' : ' fotos') : '') + '</span>' : '<span class="pill warn">Pendiente</span>') +
               '</span></div>'
             );
           })
@@ -161,7 +184,7 @@ function pintaGaleria() {
     (porQuien[k] || (porQuien[k] = [])).push(a);
   });
   el.innerHTML =
-    '<div class="acciones" style="justify-content:space-between"><h3>Fotos de ' + APT[apTipo].toLowerCase() + '</h3>' +
+    '<div class="acciones" style="justify-content:space-between"><h3>' + (apTipo === 'limpieza' ? 'Fotos y vídeos de ' : 'Fotos de ') + APT[apTipo].toLowerCase() + '</h3>' +
     (puede(2)
       ? '<label class="lf-h">Se guardan <select id="lf-horas" aria-label="Horas que se guardan las fotos">' + [12, 24, 36, 48].map((h) => '<option value="' + h + '"' + (h === horasFotos() ? ' selected' : '') + '>' + h + ' h</option>').join('') + '</select></label>'
       : '<span class="hint">Se guardan ' + horasFotos() + ' h</span>') +
@@ -178,7 +201,11 @@ function pintaGaleria() {
                     '<div class="lf-z"><p><b>' + esc(a.punto) + '</b> <span class="hint">' + esc((a.fecha !== hoy() ? fFecha(a.fecha) + ' ' : '') + a.hora + ' · ' + queda(a.fotos.filter(fotoViva)[0])) + '</span></p><div class="lf-fotos">' +
                     a.fotos
                       .filter(fotoViva)
-                      .map((f) => '<button type="button" class="lf-f" data-act="lf-ver" data-ruta="' + esc(f.ruta) + '" aria-label="Ver foto de ' + esc(a.punto) + '"><img alt="" data-ruta="' + esc(f.ruta) + '">' + (f.pendiente ? '<span>sin subir</span>' : '') + '</button>')
+                      .map((f) =>
+                        esVideoReg(f)
+                          ? '<button type="button" class="lf-f lf-v" data-act="lf-ver" data-video="1" data-ruta="' + esc(f.ruta) + '" aria-label="Ver vídeo de ' + esc(a.punto) + '"><video data-ruta="' + esc(f.ruta) + '" muted playsinline preload="metadata"></video><b class="lf-play" aria-hidden="true">▶</b>' + (f.pendiente ? '<span>sin subir</span>' : '') + '</button>'
+                          : '<button type="button" class="lf-f" data-act="lf-ver" data-ruta="' + esc(f.ruta) + '" aria-label="Ver foto de ' + esc(a.punto) + '"><img alt="" data-ruta="' + esc(f.ruta) + '">' + (f.pendiente ? '<span>sin subir</span>' : '') + '</button>',
+                      )
                       .join('') +
                     '</div></div>',
                 )
@@ -186,8 +213,8 @@ function pintaGaleria() {
               '</div>',
           )
           .join('')
-      : '<p class="hint">Aún no hay fotos. Las que envíes se ven aquí y se borran solas a las ' + horasFotos() + ' h; el registro se queda.</p>');
-  el.querySelectorAll('img[data-ruta]').forEach(async (im) => {
+      : '<p class="hint">Aún no hay ' + (apTipo === 'limpieza' ? 'fotos ni vídeos' : 'fotos') + '. Las que envíes se ven aquí y se borran solas a las ' + horasFotos() + ' h; el registro se queda.</p>');
+  el.querySelectorAll('img[data-ruta],video[data-ruta]').forEach(async (im) => {
     const r = im.dataset.ruta;
     try {
       let u = urlsLimp.get(r);
@@ -197,7 +224,7 @@ function pintaGaleria() {
         u = URL.createObjectURL(b);
         urlsLimp.set(r, u);
       }
-      im.src = u;
+      im.src = im.tagName === 'VIDEO' ? u + '#t=0.1' : u;
     } catch (e) {
       im.closest('.lf-f').classList.add('rota');
     }
@@ -208,7 +235,12 @@ V.addEventListener('click', (e) => {
   if (!b) return;
   const u = urlsLimp.get(b.dataset.ruta);
   if (!u) return;
-  capa(capaTop('Foto de limpieza', '') + '<div class="visor"><img src="' + u + '" alt="Foto de limpieza"></div>');
+  capa(
+    capaTop(b.dataset.video ? 'Vídeo de limpieza' : 'Foto de limpieza', '') +
+      '<div class="visor">' +
+      (b.dataset.video ? '<video src="' + u + '" controls playsinline preload="metadata" style="max-width:100%;max-height:75vh"></video>' : '<img src="' + u + '" alt="Foto de limpieza">') +
+      '</div>',
+  );
 });
 V.addEventListener('change', (e) => {
   if (e.target.id === 'lf-horas' && puede(2)) {

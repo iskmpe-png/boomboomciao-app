@@ -42,10 +42,13 @@ const diasMapa = (o) => {
   return r;
 };
 const TURNO_D = ['am', 'pm', 'completo', 'libre'];
+const nHoja = (h) => (h && h.ruta ? { ruta: String(h.ruta).slice(0, 200), nombre: String(h.nombre || '').slice(0, 120), tipo: h.tipo === 'pdf' ? 'pdf' : 'foto', tam: +h.tam || 0, subido: String(h.subido || ''), por: String(h.por || ''), pendiente: !!h.pendiente } : null);
 const nTurno = (t) => ({
   id: t.id,
   /* Hoja del horario semanal (foto o PDF) */
-  hoja: t.hoja && t.hoja.ruta ? { ruta: String(t.hoja.ruta).slice(0, 200), nombre: String(t.hoja.nombre || '').slice(0, 120), tipo: t.hoja.tipo === 'pdf' ? 'pdf' : 'foto', tam: +t.hoja.tam || 0, subido: String(t.hoja.subido || ''), por: String(t.hoja.por || ''), pendiente: !!t.hoja.pendiente } : null,
+  hoja: nHoja(t.hoja),
+  /* Hojas anteriores de esa misma semana (al reemplazarla se guardan, no se pierden): historial de horarios */
+  hojasAntes: (Array.isArray(t.hojasAntes) ? t.hojasAntes : []).map(nHoja).filter(Boolean).slice(0, 6),
   /* Horario de trabajo de la semana (de donde sale el reparto de la limpieza) */
   horario: (Array.isArray(t.horario) ? t.horario : []).filter((x) => x && x.nombre).slice(0, 60).map((x) => {
     const dias = {};
@@ -226,10 +229,10 @@ const nAppcc = (a) => ({
   nota: String(a.nota || ''),
   quien: String(a.quien || ''),
   por: String(a.por || ''),
-  /* Fotos de limpieza: duran unas horas en la nube y luego se borran solas (queda el registro) */
+  /* Fotos y vídeos de limpieza: duran unas horas en la nube y luego se borran solos (queda el registro) */
   fotos: (Array.isArray(a.fotos) ? a.fotos : [])
     .filter((f) => f && typeof f.ruta === 'string')
-    .map((f) => ({ ruta: f.ruta, tam: Number(f.tam) || 0, subido: String(f.subido || ''), ...(f.pendiente ? { pendiente: true } : {}) })),
+    .map((f) => ({ ruta: f.ruta, tam: Number(f.tam) || 0, subido: String(f.subido || ''), ...(f.tipo === 'video' ? { tipo: 'video', mime: String(f.mime || 'video/mp4').slice(0, 40) } : {}), ...(f.pendiente ? { pendiente: true } : {}) })),
   fotosBorradas: Number(a.fotosBorradas) || 0,
   area: a.area === 'cocina' || a.area === 'barra' || a.area === 'sala' ? a.area : '',
 });

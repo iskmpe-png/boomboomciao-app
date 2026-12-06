@@ -5,6 +5,12 @@ const apLista = () =>
     .filter((a) => verZona(zonaDeAppcc(a)))
     .filter((a) => (apPer === 'mes' ? a.fecha.slice(0, 7) === apDia.slice(0, 7) : a.fecha === apDia))
     .sort((a, z) => (z.fecha + z.hora).localeCompare(a.fecha + a.hora));
+/* «2 fotos», «1 foto y 1 vídeo»… */
+const txtAdjuntos = (fs) => {
+  const nv = fs.filter(esVideoReg).length,
+    nf = fs.length - nv;
+  return [nf ? nf + (nf === 1 ? ' foto' : ' fotos') : '', nv ? nv + (nv === 1 ? ' vídeo' : ' vídeos') : ''].filter(Boolean).join(' y ');
+};
 const apValor = (a) => (a.tipo === 'limpieza' ? '' : a.valor == null ? '' : fNum(a.valor, 1) + ' °C');
 function listaAppcc() {
   const l = apLista();
@@ -24,7 +30,7 @@ function listaAppcc() {
                 a.hora +
                 (a.quien ? ' · ' + a.quien : porTxt(a.por)) +
                 (a.nota ? ' · ' + a.nota : '') +
-                (a.fotos.length ? ' · ' + a.fotos.length + (a.fotos.length === 1 ? ' foto' : ' fotos') : a.fotosBorradas ? ' · ' + a.fotosBorradas + ' fotos (ya borradas)' : ''),
+                (a.fotos.length ? ' · ' + txtAdjuntos(a.fotos) : a.fotosBorradas ? ' · ' + a.fotosBorradas + ' adjuntos (ya borrados)' : ''),
             ) +
             '</span></div>' +
             '<div class="d"><b>' +
@@ -79,14 +85,14 @@ function vAppcc() {
     '<div class="field wide"><label for="ap-nota">' +
     (apTipo === 'recepcion' ? 'Producto y observaciones' : 'Observaciones') +
     '</label><input id="ap-nota" type="text" autocomplete="off"></div>' +
-    fotosCampoHTML('ap-fotos', { limpieza: 'Foto de la zona (obligatoria)', temp: 'Foto del termómetro (obligatoria)', recepcion: 'Foto del albarán o la mercancía (obligatoria)' }[apTipo]) +
+    fotosCampoHTML('ap-fotos', { limpieza: 'Foto o vídeo de la zona (obligatorio)', temp: 'Foto del termómetro (obligatoria)', recepcion: 'Foto del albarán o la mercancía (obligatoria)' }[apTipo], apTipo === 'limpieza') +
     (apTipo === 'temp'
       ? ''
       : '<label class="check" for="ap-ok"><input type="checkbox" id="ap-ok" checked> ' +
         (apTipo === 'limpieza' ? 'Hecho correctamente' : 'Mercancía aceptada') +
         '</label>') +
     '<button class="btn primary" type="submit">Enviar registro</button><span class="hint full" id="ap-msg" aria-live="polite">' +
-    'Sin foto no se puede enviar. ' +
+    (apTipo === 'limpieza' ? 'Sin foto o vídeo no se puede enviar (vídeo: máx. ' + VIDEO_MAX_MB + ' MB y ' + VIDEOS_MAX + ' por registro). ' : 'Sin foto no se puede enviar. ') +
     (apTipo === 'temp' ? 'Se marca incidencia si una cámara pasa de 5 °C o un congelador de −18 °C.' : apTipo === 'limpieza' ? 'Haz un registro por zona: «Área de pastas» con sus fotos y «Almacén» con las suyas.' : '') +
     '</span></form>' +
     '<datalist id="dl-puntos">' +

@@ -25,7 +25,10 @@ function horarioEquipoHTML() {
         ? '<button type="button" class="btn" data-act="he-ver" data-ruta="' + esc(f.ruta) + '">Ver horario (PDF)</button>'
         : '<button type="button" class="he-img" data-act="he-ver" data-ruta="' + esc(f.ruta) + '" aria-label="Ampliar el horario semanal"><img alt="Horario semanal del equipo" data-ruta="' + esc(f.ruta) + '"></button>') +
       '<p class="hint">' + esc(f.nombre || 'Horario') + (f.pendiente ? ' · sin subir (se subirá al volver la conexión)' : '') + '</p>' +
-      (esMaestro() ? '<button type="button" class="btn small oro" data-act="he-fichaje">Pasar las horas al fichaje</button>' : '');
+      (esMaestro() ? '<button type="button" class="btn small oro" data-act="he-fichaje">Pasar las horas al fichaje</button>' : '') +
+      (h.propia && h.doc.hojasAntes && h.doc.hojasAntes.length
+        ? '<p class="hint">Versiones anteriores de esta semana: ' + h.doc.hojasAntes.map((x, k) => '<button type="button" class="link" data-act="he-ver-antes" data-k="' + k + '">' + esc(fFecha(String(x.subido).slice(0, 10))) + '</button>').join(' · ') + '</p>'
+        : '');
   }
   return (
     '<section class="card" id="he-card"><h3>Horario semanal del equipo</h3>' + cuerpo +
@@ -94,8 +97,14 @@ async function guardarHoja(file, lun, a) {
   const d = semanaEditable(lun, a),
     vieja = d.hoja;
   d.hoja = f;
+  /* La hoja anterior de esa semana pasa al historial (se guardan las 6 últimas); solo se borra lo que sobra */
+  let sobran = [];
+  if (vieja) {
+    d.hojasAntes = [vieja].concat(d.hojasAntes || []);
+    sobran = d.hojasAntes.splice(6);
+  }
   guardar('turnos', d, true);
-  if (vieja) quitarFicheroHorario(vieja);
+  sobran.forEach(quitarFicheroHorario);
   return '';
 }
 async function subirHorarioEquipo(file) {
@@ -112,11 +121,13 @@ function areaConHoja() {
   const mia = miArea() !== 'todas' ? miArea() : '';
   return [mia, 'cocina', 'barra', 'sala'].filter(Boolean).find((a) => hojaDe(lunesDe(hoy()), a)) || '';
 }
-async function verHoja(lun, a) {
+function verHoja(lun, a) {
   const h = hojaDe(lun, a),
     f = h && h.doc.hoja;
-  if (!f) return;
-  capa(capaTop('Horario semanal de ' + AREA_TU[a].toLowerCase(), 'Semana del ' + fRango(fechaSem(h.doc))) + '<div class="visor"><p class="hint">Cargando…</p></div>');
+  if (f) return verFicheroHoja(f, 'Horario semanal de ' + AREA_TU[a].toLowerCase(), 'Semana del ' + fRango(fechaSem(h.doc)));
+}
+async function verFicheroHoja(f, titulo, sub) {
+  capa(capaTop(titulo, sub) + '<div class="visor"><p class="hint">Cargando…</p></div>');
   try {
     const u = await urlHorario(f.ruta),
       v = q($('capa'), '.visor');
@@ -142,16 +153,17 @@ async function quitarFicheroHorario(f) {
 async function subirHorariosPend() {
   if (!enNube() || sinRed) return;
   for (const t of S.turnos) {
-    const f = t.hoja;
-    if (!f || !f.pendiente) continue;
-    const b = await idb.get('archpend:' + f.ruta);
-    if (b) {
-      const r = await sb.storage.from(ARCH).upload(f.ruta, b, { contentType: f.tipo === 'pdf' ? 'application/pdf' : 'image/jpeg', upsert: true });
-      if (r.error) continue;
-      await idb.del('archpend:' + f.ruta);
+    for (const f of [t.hoja].concat(t.hojasAntes || [])) {
+      if (!f || !f.pendiente) continue;
+      const b = await idb.get('archpend:' + f.ruta);
+      if (b) {
+        const r = await sb.storage.from(ARCH).upload(f.ruta, b, { contentType: f.tipo === 'pdf' ? 'application/pdf' : 'image/jpeg', upsert: true });
+        if (r.error) continue;
+        await idb.del('archpend:' + f.ruta);
+      }
+      delete f.pendiente;
+      guardar('turnos', t, true);
     }
-    delete f.pendiente;
-    guardar('turnos', t, true);
   }
 }
 setInterval(subirHorariosPend, 60000);
@@ -161,6 +173,11 @@ V.addEventListener('click', async (e) => {
   if (!b || pant !== 'turnos') return;
   const a = b.dataset.act;
   if (a === 'he-ver') return verHoja(tuSem, areaTu());
+  if (a === 'he-ver-antes') {
+    const d = semanaDe(tuSem).doc,
+      f = d && d.hojasAntes && d.hojasAntes[Number(b.dataset.k)];
+    return f && verFicheroHoja(f, 'Hoja anterior de esa semana', 'Subida el ' + fFecha(String(f.subido).slice(0, 10)));
+  }
   if (a === 'he-fichaje') {
     const h = hojaDe(tuSem, areaTu());
     if (!h || !esMaestro()) return;

@@ -467,6 +467,8 @@ a.row:hover {
 .fc-f { position: relative; width: 76px; height: 76px; border-radius: 12px; overflow: hidden; background: var(--campo); }
 .fc-f img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fc-x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 999px; border: 0; background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 0.85rem; cursor: pointer; }
+.fc-f video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+.fc-play { position: absolute; left: 4px; bottom: 4px; font-size: 0.7rem; line-height: 1; padding: 4px 5px; border-radius: 6px; background: rgba(0, 0, 0, 0.65); color: #fff; pointer-events: none; }
 /* Tareas del día */
 .tareas { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
 .td-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
