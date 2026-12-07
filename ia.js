@@ -144,8 +144,8 @@ function nube() {
     return;
   }
   if (CFG.entorno === 'pruebas') $('entorno').hidden = false;
-  /* Un dispositivo preparado como tablet de fichaje no pide usuario */
-  if (typeof quioscoClave === 'function' && quioscoClave()) return iniciarQuiosco();
+  /* Solo un dispositivo preparado como «solo pantalla de fichaje» queda sin usuario; la tablet normal del local entra con su sesión */
+  if (typeof quioscoClave === 'function' && quioscoClave() && mem('bbc.quiosco-solo') === '1') return iniciarQuiosco();
   acceso('cargando');
   sb.auth.onAuthStateChange((ev, s) => {
     setTimeout(() => cambioSesion(s, ev), 0);

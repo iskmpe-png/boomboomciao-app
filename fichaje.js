@@ -216,14 +216,16 @@ function marcarHTML() {
     js = jornadas(FI.hoy).filter((j) => j.dia === h || j.abierta),
     trab = js.reduce((a, j) => a + j.trab, 0),
     previsto = plan.reduce((a, p) => a + minPlan(p), 0) || 480,
-    aDistancia = y.estado === 'fuera' ? plan.some((p) => p.modo === 'distancia') : y.modo === 'distancia';
+    aDistancia = y.estado === 'fuera' ? plan.some((p) => p.modo === 'distancia') : y.modo === 'distancia',
+    tablet = typeof enTablet === 'function' && enTablet();
   const pasos = y.estado === 'fuera' ? [['entrada', 'Fichar entrada', 'oro']] : y.estado === 'dentro' ? [['pausa', 'Empezar pausa', 'primary'], ['salida', 'Terminar jornada', 'oro']] : [['vuelta', 'Volver de la pausa', 'oro'], ['salida', 'Terminar jornada', '']];
   return (
+    (tablet ? tabletHTML() : '') +
     '<div class="fich-aro" style="--p:' + Math.min(100, Math.round((trab / previsto) * 100)) + '" role="img" aria-label="Trabajado hoy ' + hm(trab) + '"><div><span class="cifra">' + Math.floor(trab / 60) + ':' + pad(Math.floor(trab % 60)) + '</span><span class="hint">de ' + hm(previsto) + '</span>' +
     '<span class="est ' + (y.estado === 'dentro' ? 'ok">Dentro' : y.estado === 'pausa' ? 'aviso">En pausa' : 'aviso">Fuera') + '</span></div></div>' +
-    (aDistancia ? '<p class="hint" style="text-align:center">Hoy tienes teletrabajo: se ficha sin código.</p>' : '') +
-    pasos.map((p) => '<button type="button" class="btn grande ' + p[2] + '" data-fi="paso" data-t="' + p[0] + '"' + (aDistancia ? ' data-dist="1"' : '') + '>' + p[1] + '</button>').join('') +
-    (aDistancia && y.estado === 'fuera' ? '<button type="button" class="link" data-fi="paso" data-t="entrada">Estoy en el local: escanear el código</button>' : '') +
+    (aDistancia && !tablet ? '<p class="hint" style="text-align:center">Hoy tienes teletrabajo: se ficha sin código.</p>' : '') +
+    pasos.map((p) => '<button type="button" class="btn grande ' + p[2] + '" data-fi="paso" data-t="' + p[0] + '"' + (aDistancia && !tablet ? ' data-dist="1"' : '') + '>' + p[1] + '</button>').join('') +
+    (aDistancia && !tablet && y.estado === 'fuera' ? '<button type="button" class="link" data-fi="paso" data-t="entrada">Estoy en el local: escanear el código</button>' : '') +
     '<p class="hint" id="fi-msg" role="status">' + esc(FI.msg) + '</p>' +
     '<section class="card"><h3>Hoy</h3><ul class="fich-lista">' +
     (efectivos(FI.hoy).filter((f) => diaMad(f.momento) === h).map((f) => '<li><span>' + TIPO_F[f.tipo] + '<small>' + MEDIO_F[f.medio] + '</small></span><b>' + horaMad(f.momento) + '</b></li>').join('') || '<li><span class="hint">Aún no has fichado hoy.</span></li>') +
@@ -248,6 +250,7 @@ function vMarcar() {
   if (FI.paso && $('fi-video')) return;
   if (FI.paso) FI.paso = '';
   pararCamara();
+  tabletArranca();
   if (FI.yo) ponPantalla('marcar', marcarHTML());
   else ponPantalla('marcar', '<section class="card estado"><strong>Mirando tu jornada…</strong></section>');
   if (Date.now() - FI.leido > 15000)
@@ -525,8 +528,8 @@ function tabletsHTML() {
     soyD = mio && mio.rol === 'dueno',
     t = FI.tablets;
   return (
-    '<section class="card"><h3>Convertir este dispositivo en la tablet de fichaje</h3><p class="hint">Hazlo en la tablet que se queda en la entrada. La app cerrará tu sesión y dejará solo la pantalla del código: no da acceso a ningún dato del restaurante.</p>' +
-    '<form id="fi-tablet" class="acciones" novalidate><input id="fi-tablet-n" type="text" maxlength="40" placeholder="Entrada de personal" aria-label="Nombre de la tablet"><button class="btn primary" type="submit">Usar como tablet de fichaje</button></form><p class="hint" id="fi-msg" role="status"></p></section>' +
+    '<section class="card"><h3>Convertir este dispositivo en la tablet de fichaje</h3><p class="hint">Hazlo solo en la tablet fija del local (nunca en tu móvil). ' + (typeof enTablet === 'function' && enTablet() ? '<b>Este dispositivo ya está preparado.</b> ' : '') + 'Con tu sesión, la tablet sigue sirviendo para todo y en «Fichar» enseña el código. Si prefieres una tablet solo para fichar, cierra tu sesión y deja solo la pantalla del código: no da acceso a ningún dato del restaurante.</p>' +
+    '<form id="fi-tablet" class="acciones" novalidate><input id="fi-tablet-n" type="text" maxlength="40" placeholder="Cocina" aria-label="Nombre de la tablet"><button class="btn primary" type="submit" value="sesion">Usar con la sesión abierta</button><button class="btn" type="submit" value="solo">Solo pantalla de fichaje</button></form><p class="hint" id="fi-msg" role="status"></p></section>' +
     '<section class="card"><h3>Tablets autorizadas</h3>' +
     (t
       ? t.length
@@ -575,7 +578,17 @@ $('vista').addEventListener('click', async (e) => {
     if (b.dataset.dist) {
       FI.paso = '';
       enviarFichaje(b.dataset.t, '');
-    } else abrirEscaner(b.dataset.t);
+    } else if (enTablet()) fichaTablet(b.dataset.t);
+    else abrirEscaner(b.dataset.t);
+  } else if (a === 't-pantalla') {
+    iniciarQuiosco(true);
+  } else if (a === 't-olvidar') {
+    if (!window.confirm('Este dispositivo dejará de enseñar el código de fichaje. ¿Seguir?')) return;
+    try {
+      localStorage.removeItem(PFX + 'bbc.quiosco');
+      localStorage.removeItem(PFX + 'bbc.quiosco-solo');
+    } catch (err) {}
+    location.reload();
   } else if (a === 'cancelar') {
     FI.paso = '';
     pararCamara();
@@ -638,11 +651,19 @@ $('vista').addEventListener('submit', async (e) => {
     document.activeElement.blur();
     releer();
   } else if (id === 'fi-tablet') {
-    if (!window.confirm('Se cerrará tu sesión en este dispositivo y quedará como tablet de fichaje. ¿Seguir?')) return;
+    const solo = e.submitter && e.submitter.value === 'solo';
+    if (!window.confirm(solo ? 'Se cerrará tu sesión en este dispositivo y quedará solo como pantalla de fichaje. ¿Seguir?' : 'Este dispositivo será la tablet que da el código de fichaje. Hazlo solo en la tablet fija del local. ¿Seguir?')) return;
     const r = await sb.rpc('quiosco_crear', { p_rid: rid, p_nombre: $('fi-tablet-n').value });
     if (r.error) return diFi(errFi(r.error));
     mem('bbc.quiosco', r.data);
     if (mem('bbc.quiosco') !== r.data) return diFi('Este navegador no puede guardar la tablet (¿modo privado?).');
+    if (!solo) {
+      /* Con sesión: sigue la app y en Fichar sale el código */
+      mem('bbc.quiosco-solo', '0');
+      toast('Listo: esta tablet enseña el código en «Fichar».');
+      return releer();
+    }
+    mem('bbc.quiosco-solo', '1');
     /* Fuera la copia local de los datos: la tablet no debe guardar nada del restaurante */
     try {
       const u = cacheYo();
