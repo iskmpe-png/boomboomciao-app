@@ -2,8 +2,8 @@
    Los datos de la empresa salen de config.js (CFG.legal), así se ven también antes de entrar.
    Si cambias algo importante de estos textos, sube LEGAL_V: a todos se les pedirá aceptarlo otra vez
    y queda registrado quién lo aceptó y cuándo (tabla «aceptaciones», script 9). */
-const LEGAL_V = '3.1';
-const LEGAL_FECHA = '25 de noviembre de 2026';
+const LEGAL_V = '3.2';
+const LEGAL_FECHA = '7 de diciembre de 2026';
 const LG = () => {
   const L = (typeof CFG !== 'undefined' && CFG && CFG.legal) || {},
     f = (v, txt) => (v ? esc(v) : '<span class="lg-falta">[' + txt + ']</span>');
@@ -33,6 +33,7 @@ const LEGAL_DOCS = {
       '<li><b>Estadísticas técnicas anónimas:</b> qué pantalla se abre, si hay conexión y los errores de la app, para detectar fallos. Sin tu nombre, sin cookies y con un identificador que cambia cada vez que abres la app.</li></ul>' +
       '<p>No pedimos datos de salud, bancarios, de localización ni tu correo si no quieres darlo. No hay publicidad, no vendemos datos y no hacemos perfiles.</p>' +
       '<h3>Base legal</h3><p>La relación laboral o de servicio con la empresa (art. 6.1.b RGPD), las obligaciones legales de higiene y trazabilidad de alimentos (art. 6.1.c) y el interés legítimo en organizar la cocina (art. 6.1.f).</p>' +
+      '<h3>Registro de jornada (fichajes)</h3><p><b>Qué se guarda:</b> tus fichajes de entrada, pausa, vuelta y salida, con la hora que pone el servidor y cómo se hizo (código QR de la tablet, código, PIN o a distancia). No se usa tu ubicación ni tu huella. <b>Para qué:</b> cumplir la obligación legal de registro de la jornada diaria (art. 34.9 del Estatuto de los Trabajadores). <b>Base jurídica:</b> obligación legal (art. 6.1.c RGPD); no necesitamos tu consentimiento. <b>Quién lo ve:</b> cada persona ve sus propios fichajes; también los ven dirección y, en su área, quien la gestiona, para revisar y corregir el registro. Los fichajes no se pueden modificar ni borrar: una corrección es un apunte nuevo que tú puedes aceptar o discutir. <b>Conservación:</b> 4 años. <b>Derechos:</b> acceso (puedes verlos y descargarlos en Fichar › Mis horas), rectificación, limitación y oposición escribiendo a ' + d.email + '; la supresión queda limitada durante esos 4 años por la obligación legal.</p>' +
       '<h3>Inteligencia artificial</h3><p>El asistente y la lectura de albaranes usan la API de Gemini de Google. Solo se le envía lo necesario para cada consulta (la pregunta, datos de cocina y la foto o PDF que escaneas). Se usa el servicio de pago de la API, en cuyas condiciones Google no usa estos datos para entrenar sus modelos. Nosotros tampoco entrenamos ninguna IA con tus datos. Revisa siempre lo que propone la IA antes de guardarlo.</p>' +
       '<h3>Cuánto tiempo se guardan</h3><ul>' +
       '<li>Fotos de limpieza: 24 h (el restaurante puede subirlo a 48 h). Después se borran solas; queda el registro (zona, hora y quién).</li>' +

@@ -2,6 +2,7 @@
 // Este es el único archivo que cambia entre la app real y la de pruebas.
 window.BBC_SUPABASE = {
   entorno: 'produccion',            // 'produccion' o 'pruebas'
+  fichajeAbierto: true,             // Fichar y Papeles visibles para todo el equipo (no solo el usuario maestro)
   url: 'https://qgjsqwkkrgtrfpxschmn.supabase.co',
   key: 'sb_publishable_VYGjBgN7J3fJVMSq1Mp1ZA_93REskD6',
   // Datos de la empresa: salen en Privacidad, Términos y Aviso legal (también antes de entrar).
