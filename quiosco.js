@@ -203,10 +203,8 @@ function tabletHTML() {
   return (
     '<section class="card fich-tablet" id="ft"><h3>Código del local</h3><div class="ft-qr" id="ft-qr"></div><div class="ft-cod" id="ft-cod">······</div>' +
     '<div class="ft-barra"><i id="ft-barra"></i></div><p class="hint" id="ft-pie" role="status">Conectando…</p>' +
-    '<p class="hint">Solo esta tablet da el código de fichaje. Escanéalo con tu móvil (Fichar → entrada) o ficha aquí con los botones de abajo.</p>' +
-    '<div class="acciones"><button type="button" class="btn small" data-fi="t-pantalla">Pantalla completa (fichar con PIN)</button>' +
-    (typeof esMaestro === 'function' && esMaestro() ? '<button type="button" class="link" data-fi="t-olvidar">Dejar de usar este dispositivo como tablet</button>' : '') +
-    '</div></section>'
+    '<p class="hint">Escanéalo con tu móvil (Fichar → entrada). Solo esta tablet da el código.</p>' +
+    '</section>'
   );
 }
 async function tabletLee() {
