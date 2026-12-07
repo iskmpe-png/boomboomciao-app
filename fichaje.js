@@ -199,7 +199,7 @@ function semanaHTML() {
       : '<p class="hint">' + (FI.leido ? 'Todavía no hay horario para ti esta semana.' : 'Cargando…') + '</p>') +
     '<div class="acciones">' +
     (hoja ? '<button type="button" class="btn small" data-fi="hoja" data-a="' + hoja + '">Ver la hoja de horarios</button>' : '') +
-    (esMaestro() ? '<a class="btn small primary" href="#fichar-plan">' + (hay ? 'Cambiar horarios' : 'Subir el horario') + '</a>' : '') +
+    (puede(2) ? '<a class="btn small primary" href="#fichar-plan">' + (hay ? 'Cambiar horarios' : 'Subir el horario') + '</a>' : '') +
     '</div></section>'
   );
 }

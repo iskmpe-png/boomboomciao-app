@@ -284,7 +284,7 @@ function pintaHorarios() {
 }
 function vPlan() {
   if (!hayFichaje()) return sinNube('plan');
-  if (!esMaestro()) return ponPantalla('plan', '<section class="card estado"><strong>Solo el usuario maestro asigna horas</strong></section>');
+  if (!puede(2)) return ponPantalla('plan', '<section class="card estado"><strong>Solo dirección y encargados asignan horas</strong></section>');
   pintaHorarios();
   const lun = semHor();
   if (HO.de === lun && Date.now() - HO.leido < 20000) return;
@@ -374,7 +374,7 @@ function semanaLeida(r, base) {
   return mejor ? lunesDe(mejor) : '';
 }
 async function pasarAlFichaje(file, lun) {
-  if (!esMaestro()) return;
+  if (!puede(2)) return;
   if (!sAPI) return toast('La lectura automática no está disponible. Pon las horas a mano.');
   HO.sem = lun || semHor();
   HO.lectura = null;

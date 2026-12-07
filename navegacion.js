@@ -65,7 +65,7 @@ function aplicarMenuRol() {
   if (!eq) SUBS.inicio = SUBS.inicio.concat(extra);
   if (nivel === 'view') SUBS.inicio = SUBS.inicio.filter((x) => x[0] !== 'sellos');
   const m = esMaestro();
-  if (SUBS.fichar) SUBS.fichar = SUBS_TODO.fichar.filter((x) => (SOLO_MAESTRO[x[0]] ? m : x[0] === 'jornadas' ? m || !eq : true)).map((x) => x.slice());
+  if (SUBS.fichar) SUBS.fichar = SUBS_TODO.fichar.filter((x) => (SOLO_MAESTRO[x[0]] ? m || (x[0] === 'plan' && !eq) : x[0] === 'jornadas' ? m || !eq : true)).map((x) => x.slice());
   if (SUBS.papeles) SUBS.papeles = SUBS_TODO.papeles.filter((x) => !SOLO_MAESTRO[x[0]] || m).map((x) => x.slice());
   if (SUBS.control) SUBS.control = SUBS.control.filter((x) => !SOLO_MAESTRO[x[0]] || m);
   if (equipoSinFichaje()) {

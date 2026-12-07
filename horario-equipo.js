@@ -25,7 +25,7 @@ function horarioEquipoHTML() {
         ? '<button type="button" class="btn" data-act="he-ver" data-ruta="' + esc(f.ruta) + '">Ver horario (PDF)</button>'
         : '<button type="button" class="he-img" data-act="he-ver" data-ruta="' + esc(f.ruta) + '" aria-label="Ampliar el horario semanal"><img alt="Horario semanal del equipo" data-ruta="' + esc(f.ruta) + '"></button>') +
       '<p class="hint">' + esc(f.nombre || 'Horario') + (f.pendiente ? ' · sin subir (se subirá al volver la conexión)' : '') + '</p>' +
-      (esMaestro() ? '<button type="button" class="btn small oro" data-act="he-fichaje">Pasar las horas al fichaje</button>' : '') +
+      (puede(2) ? '<button type="button" class="btn small oro" data-act="he-fichaje">Pasar las horas al fichaje</button>' : '') +
       (h.propia && h.doc.hojasAntes && h.doc.hojasAntes.length
         ? '<p class="hint">Versiones anteriores de esta semana: ' + h.doc.hojasAntes.map((x, k) => '<button type="button" class="link" data-act="he-ver-antes" data-k="' + k + '">' + esc(fFecha(String(x.subido).slice(0, 10))) + '</button>').join(' · ') + '</p>'
         : '');
@@ -114,7 +114,7 @@ async function subirHorarioEquipo(file) {
     return toast(mal);
   }
   if (pant === 'turnos') vTurnos();
-  toast(esMaestro() ? 'Horario guardado. Toca «Pasar las horas al fichaje».' : 'Horario semanal guardado.');
+  toast(puede(2) ? 'Horario guardado. Toca «Pasar las horas al fichaje».' : 'Horario semanal guardado.');
 }
 /* El área cuya hoja de esta semana puede ver quien está dentro */
 function areaConHoja() {
@@ -180,7 +180,7 @@ V.addEventListener('click', async (e) => {
   }
   if (a === 'he-fichaje') {
     const h = hojaDe(tuSem, areaTu());
-    if (!h || !esMaestro()) return;
+    if (!h || !puede(2)) return;
     try {
       const blob = await blobHorario(h.doc.hoja.ruta);
       if (!blob) throw new Error('no');
