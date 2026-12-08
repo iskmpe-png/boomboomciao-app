@@ -14,7 +14,7 @@ const FI = {
   tablets: null,
 };
 const TIPO_F = { entrada: 'Entrada', pausa: 'Pausa', vuelta: 'Vuelta', salida: 'Salida', anula: 'Anulación' };
-const MEDIO_F = { qr: 'QR', codigo: 'Código', pin: 'PIN en tablet', boton: 'A distancia', correccion: 'Corrección' };
+const MEDIO_F = { qr: 'QR', codigo: 'Código', pin: 'PIN en tablet', boton: 'A distancia', correccion: 'Corrección', auto: 'Salida automática' };
 const MODO_F = { presencial: 'Presencial', distancia: 'Teletrabajo' };
 const AREA_F = { cocina: 'Cocina', barra: 'Barra', sala: 'Sala', todas: 'Dirección y varias áreas' };
 const ZONA_H = 'Europe/Madrid';
@@ -27,7 +27,11 @@ const hm = (min) => {
   return s + Math.floor(m / 60) + ' h ' + pad(m % 60);
 };
 const hayFichaje = () => typeof enNube === 'function' && enNube();
-const errFi = (e) => (/does not exist|schema cache|PGRST202|42P01/i.test((e && (e.message || e.code)) || '') ? 'Falta instalar el script 010 en la base de datos.' : errTxt(e));
+const errFi = (e) => {
+  const t = (e && (e.message || e.code)) || '';
+  if (/fichaje_corregir_salida/.test(t) && /does not exist|schema cache|PGRST202/i.test(t)) return 'Falta instalar el script 020 en la base de datos.';
+  return /does not exist|schema cache|PGRST202|42P01/i.test(t) ? 'Falta instalar el script 010 en la base de datos.' : errTxt(e);
+};
 
 /* Pinta solo si algo cambió: así una sincronización de fondo no borra lo que se está escribiendo */
 const ultimoPintado = {};
@@ -68,7 +72,7 @@ function jornadas(l) {
         j.falta = true;
         cierra();
       }
-      j = { dia: diaMad(f.momento), ini: t, fin: 0, modo: f.modo, trab: 0, pausa: 0, falta: false };
+      j = { dia: diaMad(f.momento), ini: t, fin: 0, modo: f.modo, trab: 0, pausa: 0, falta: false, ent: f.id, auto: false };
       desde = t;
       enPausa = 0;
     } else if (!j) return;
@@ -83,6 +87,7 @@ function jornadas(l) {
     if (j && f.tipo === 'salida') {
       if (enPausa) j.pausa += (t - enPausa) / 60000;
       j.fin = t;
+      j.auto = f.medio === 'auto';
       cierra();
     }
   });
@@ -229,6 +234,7 @@ function marcarHTML() {
     (efectivos(FI.hoy).filter((f) => diaMad(f.momento) === h).map((f) => '<li><span>' + TIPO_F[f.tipo] + '<small>' + MEDIO_F[f.medio] + '</small></span><b>' + horaMad(f.momento) + '</b></li>').join('') || '<li><span class="hint">Aún no has fichado hoy.</span></li>') +
     '</ul></section>' +
     semanaHTML() +
+    (typeof favHTML === 'function' ? favHTML() : '') +
     '<section class="card"><h3>Fichar sin móvil</h3><p class="hint">En la tablet de la entrada puedes fichar con un PIN personal. ' + (y.pin ? 'Ya tienes PIN.' : 'Aún no lo tienes.') + '</p>' +
     '<form id="fi-pin" class="acciones" novalidate><input id="fi-pin-v" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="4 a 8 números" aria-label="PIN nuevo"><button class="btn small" type="submit">' + (y.pin ? 'Cambiar PIN' : 'Crear PIN') + '</button></form></section>' +
     '<p class="hint">El registro de jornada es obligatorio (art. 34.9 del Estatuto de los Trabajadores). Se guarda 4 años y puedes verlo y descargarlo en «Mis horas». No se usa tu ubicación ni tu huella.</p>'
@@ -376,22 +382,39 @@ const limitesMes = (m) => {
   return { ini: ini, fin: sumaDias(sig, -1), desde: sumaDias(ini, -2) + 'T00:00:00Z', hasta: sumaDias(sig, 2) + 'T00:00:00Z' };
 };
 const selMes = () => '<div class="field"><label for="fi-mes">Mes</label><input id="fi-mes" type="month" value="' + mesActual() + '"></div>';
-function detalleHTML(d, persona) {
+function detalleHTML(d, persona, acciones) {
   const mes = mesActual(),
     l = d.apuntes.filter((f) => f.user_id === persona),
     js = jornadas(l).filter((j) => j.dia.slice(0, 7) === mes),
     trab = js.reduce((a, j) => a + j.trab, 0),
     dias = new Set(js.map((j) => j.dia)).size;
+  /* Salida: hora, etiqueta «salida automática» y, para dirección y encargados, corregir una salida olvidada */
+  const salidaTd = (j) => {
+    const pend = l.some((f) => f.medio === 'correccion' && f.tipo === 'salida' && !f.resp && Date.parse(f.momento) >= j.ini && Date.parse(f.momento) <= j.ini + 16 * 36e5);
+    const sola = j.fin ? horaMad(j.fin) + (j.auto ? ' <span class="est aviso">salida automática</span>' : '') : j.falta ? '<span class="est mal">Falta</span>' : '<span class="est ok">Dentro</span>';
+    const puedeCorregir = acciones && j.ent && (j.auto || j.falta || (j.abierta && Date.now() - j.ini > 8 * 36e5));
+    return sola + (pend ? ' <span class="est aviso">corrección pendiente</span>' : puedeCorregir ? ' <button class="btn small" type="button" data-fi="corregir-salida" data-e="' + j.ent + '" data-dia="' + j.dia + '" data-ini="' + horaMad(j.ini) + '" data-p="' + esc(persona) + '">Corregir salida olvidada</button>' : '');
+  };
   return (
     '<div class="hoy-dos"><div class="loseta marino"><span>Trabajado en el mes</span><b>' + hm(trab) + '</b></div><div class="loseta oro"><span>Días trabajados</span><b>' + dias + '</b></div></div>' +
     '<section class="card"><div class="tabla-x"><table class="tj"><thead><tr><th>Día</th><th>Entrada</th><th>Salida</th><th>Pausas</th><th>Trabajado</th><th>Tipo</th></tr></thead><tbody>' +
     (js
       .slice()
       .reverse()
-      .map((j) => '<tr><td>' + diaTxt(j.dia) + '</td><td>' + horaMad(j.ini) + '</td><td>' + (j.fin ? horaMad(j.fin) : j.falta ? '<span class="est mal">Falta</span>' : '<span class="est ok">Dentro</span>') + '</td><td>' + hm(j.pausa) + '</td><td><b>' + hm(j.trab) + '</b></td><td>' + MODO_F[j.modo] + '</td></tr>')
+      .map((j) => '<tr><td>' + diaTxt(j.dia) + '</td><td>' + horaMad(j.ini) + '</td><td>' + salidaTd(j) + '</td><td>' + hm(j.pausa) + '</td><td><b>' + hm(j.trab) + '</b></td><td>' + MODO_F[j.modo] + '</td></tr>')
       .join('') || '<tr><td colspan="6">Sin jornadas este mes.</td></tr>') +
     '</tbody></table></div></section>' +
     '<div class="acciones no-imp"><button class="btn" type="button" data-fi="csv" data-p="' + esc(persona) + '">Descargar registro (Excel)</button></div>'
+  );
+}
+/* Correcciones que dirección o un encargado proponen sobre mi jornada y espero aceptar o discutir */
+function correccionesHTML(apuntes) {
+  const p = apuntes.filter((f) => f.user_id === miId && f.medio === 'correccion' && !f.resp && f.autor !== f.user_id);
+  if (!p.length) return '';
+  return (
+    '<section class="card"><h3>Correcciones de tu jornada por revisar</h3><ul class="fich-lista">' +
+    p.map((f) => '<li><span><b>' + esc(quienEsId(f.autor)) + '</b> propone: ' + TIPO_F[f.tipo].toLowerCase() + ' a las ' + horaMad(f.momento) + ' del ' + diaTxt(diaMad(f.momento)) + '<small>' + esc(f.motivo || '') + '</small></span><span class="acciones"><button class="btn small primary" type="button" data-fi="resp" data-id="' + f.id + '" data-v="1">Aceptar</button><button class="btn small" type="button" data-fi="resp" data-id="' + f.id + '" data-v="0">No estoy de acuerdo</button></span></li>').join('') +
+    '</ul></section>'
   );
 }
 async function cargaMes(persona, meses) {
@@ -405,11 +428,11 @@ function vMisHoras() {
   if (!hayFichaje()) return sinNube('mishoras');
   const pinta = () => {
     const d = FI.datos;
-    ponPantalla('mishoras', selMes() + (d && d.mes === mesActual() && d.de === miId ? detalleHTML(d, miId) : '<section class="card estado"><strong>Cargando tus horas…</strong></section>'));
+    ponPantalla('mishoras', selMes() + (d && d.mes === mesActual() && d.de === miId ? correccionesHTML(d.apuntes) + detalleHTML(d, miId) : '<section class="card estado"><strong>Cargando tus horas…</strong></section>'));
   };
   pinta();
   if (FI.datos && FI.datos.de === miId && FI.datos.mes === mesActual() && Date.now() - FI.datos.t < 20000) return;
-  cargaMes(miId)
+  cargaMes(miId, true)
     .then((d) => {
       d.t = Date.now();
       FI.datos = d;
@@ -478,7 +501,7 @@ function vJornadas() {
   const pinta = () => {
     const d = FI.datos;
     if (!d || d.mes !== mesActual() || d.de) return ponPantalla('jornadas', selMes() + '<section class="card estado"><strong>Cargando las jornadas…</strong></section>');
-    if (FI.persona) return ponPantalla('jornadas', '<div class="acciones no-imp"><button class="btn" type="button" data-fi="volver">← Todo el equipo</button></div>' + selMes() + '<h2>' + esc(quienEsId(FI.persona)) + '</h2>' + detalleHTML(d, FI.persona));
+    if (FI.persona) return ponPantalla('jornadas', '<div class="acciones no-imp"><button class="btn" type="button" data-fi="volver">← Todo el equipo</button></div>' + selMes() + '<h2>' + esc(quienEsId(FI.persona)) + '</h2>' + detalleHTML(d, FI.persona, puede(2)));
     ponPantalla('jornadas', '<div class="no-imp">' + selMes() + '</div>' + jornadasHTML(d));
   };
   pinta();
@@ -612,6 +635,38 @@ $('vista').addEventListener('click', async (e) => {
     diFi('Comprobando…');
     const r = await sb.rpc('fichajes_comprobar', { p_rid: rid });
     diFi(r.error ? errFi(r.error) : r.data.ok ? '✓ Los ' + r.data.total + ' apuntes encajan: nadie ha modificado ni borrado nada.' : '⚠ El apunte ' + r.data.apunte + ' no encaja. Guarda una copia y avisa a quien administra la base de datos.');
+  } else if (a === 'corregir-salida') {
+    const hh = window.prompt('Hora real de salida de ' + quienEsId(b.dataset.p) + ' el ' + diaTxt(b.dataset.dia) + ' (HH:MM, hora de Madrid). Entró a las ' + b.dataset.ini + '.');
+    if (!hh) return;
+    const mt = /^([01]?\d|2[0-3])[:.h]([0-5]\d)$/.exec(hh.trim());
+    if (!mt) return toast('Escribe la hora así: 15:30.');
+    const hora = pad(Number(mt[1])) + ':' + mt[2];
+    const dia = hora < b.dataset.ini ? sumaDias(b.dataset.dia, 1) : b.dataset.dia;
+    const mot = window.prompt('Motivo de la corrección (queda en el registro y la persona lo verá):', 'Salida olvidada');
+    if (!mot) return;
+    b.disabled = true;
+    const r = await sb.rpc('fichaje_corregir_salida', { p_rid: rid, p_entrada: Number(b.dataset.e), p_dia: dia, p_hora: hora, p_motivo: mot });
+    if (r.error) {
+      b.disabled = false;
+      return toast(errFi(r.error));
+    }
+    toast('Corrección enviada. ' + quienEsId(b.dataset.p) + ' tiene que aceptarla para que cuente.');
+    releer();
+  } else if (a === 'resp') {
+    const acepta = b.dataset.v === '1';
+    let com = null;
+    if (!acepta) {
+      com = window.prompt('¿Por qué no estás de acuerdo? Lo verá dirección.');
+      if (com === null) return;
+    }
+    b.disabled = true;
+    const r = await sb.rpc('responder_correccion', { p_id: Number(b.dataset.id), p_acepta: acepta, p_comentario: com });
+    if (r.error) {
+      b.disabled = false;
+      return toast(errFi(r.error));
+    }
+    toast(acepta ? 'Corrección aceptada.' : 'Anotado que no estás de acuerdo.');
+    releer();
   } else if (a === 'q-quitar') {
     if (!confirmar(b, '¿Quitar la tablet?')) return;
     const r = await sb.rpc('quiosco_quitar', { p_id: b.dataset.id });
